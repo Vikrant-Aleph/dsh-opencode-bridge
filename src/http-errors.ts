@@ -53,7 +53,9 @@ function reason(message: string | undefined, type: string | undefined): string {
   // Exact fixed wording only: do not infer outage status or an IP quota cause.
   if (message && /^(?:Upstream request failed: )?Endpoint is unavailable\.?$/i.test(message)) return 'endpoint_unavailable'
   if (type === 'FreeTierError') return 'free_tier_gate'
-  if (type && /^(?:FreeUsageLimitError|QuotaExceededError|insufficient_quota|quota_exceeded|usage_limit_exceeded)$/.test(type)) return 'quota_exceeded'
+  // OpenCode reuses this type for free-tier refusals that do not establish quota exhaustion.
+  if (type === 'FreeUsageLimitError') return 'free_usage_limit'
+  if (type && /^(?:QuotaExceededError|insufficient_quota|quota_exceeded|usage_limit_exceeded)$/.test(type)) return 'quota_exceeded'
   if (type && /^(?:RateLimitError|rate_limit_error|rate_limit_exceeded)$/.test(type)) return 'rate_limit'
   if (message && /^(?:Rate limit exceeded|Too many requests)\.?$/i.test(message)) return 'rate_limit'
   if (message && /^(?:Quota exceeded|Usage limit exceeded|Insufficient quota)\.?$/i.test(message)) return 'quota_exceeded'

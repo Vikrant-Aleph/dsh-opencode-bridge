@@ -168,7 +168,7 @@ https://opencode.ai/inference/...
 ## 6. 错误处理与诊断
 
 - **流式**：增量解析 SSE；输出开始后的流失败不重放（`PARTIAL_STREAM_ERROR`）。
-- **免费额度拒绝**：429 且 `FreeUsageLimitError` → `FREE_USAGE_LIMIT`，本轮结束，不自动重试、不传重试等待；原始 `Retry-After` 仅留诊断。
+- **免费通道拒绝**：429 且 `FreeUsageLimitError` → `FREE_USAGE_LIMIT`，本轮结束，不自动重试、不传重试等待；原始 `Retry-After` 仅留诊断。日志通常标为 `free_usage_limit`，不据此断定额度耗尽；上游明确返回固定的端点不可用消息时，仍标为 `endpoint_unavailable`。
 - **等待范围**：新请求不继承上一轮按模型等待；不维护内存模型锁、不写冷却文件；升级清空旧文件。
 - **临时限流**：重试由 DSH 调度（最多 2 次、初始 2s、抖动 0.2）；可重试等待上限 15 分钟，原始值留诊断。
 - **清除冷却**：同一 RPC 同步清空出口池等待、退避计数与旧冷却文件，不需重启。

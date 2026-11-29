@@ -6,6 +6,16 @@ Releases are published from `v*` tags, and the notes on the release page are tak
 
 ## [Unreleased]
 
+## [1.2.4] - 2026-11-29
+
+### Fixed
+
+- Diagnostic logs no longer treat `FreeUsageLimitError` as proof of quota exhaustion. The failure code, upstream message, and retry policy are unchanged. This release does not lift upstream refusals from OpenCode.
+
+### Development
+
+- Added type checking, builds, and offline tests for pull requests and pushes to `main`, along with a development guide, an audit, and task records. The GitHub Release provides a verified package; npm is published separately.
+
 ## [1.2.3] - 2026-11-25
 
 ### Fixed

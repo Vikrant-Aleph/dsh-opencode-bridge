@@ -27,13 +27,15 @@
 
 ## 安装
 
+npm 尚未提供此版本时，可从 [GitHub Releases](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/releases) 下载 `.tgz`，并用下文的本地安装命令安装。
+
 ### 在 DSH 桌面端安装
 
 1. 侧边栏打开 **插件**，点右上角 **添加插件**。
 2. 输入：
 
    ```text
-   dsh-opencode-bridge@1.2.3
+   dsh-opencode-bridge@1.2.4
    ```
 
 3. **安装源**优先选官方 npm registry；镜像可能滞后。
@@ -42,13 +44,13 @@
 ### 命令行安装
 
 ```sh
-dsh plugin --profile desktop add dsh-opencode-bridge@1.2.3
+dsh plugin --profile desktop add dsh-opencode-bridge@1.2.4
 ```
 
 把 `desktop` 换成你的 profile。若终端里没有 `dsh`：
 
 ```sh
-npx @deepseek-ai/dsh plugin --profile desktop add dsh-opencode-bridge@1.2.3
+npx @deepseek-ai/dsh plugin --profile desktop add dsh-opencode-bridge@1.2.4
 ```
 
 然后在模型选择器里选 **OpenCode Bridge** 下的模型。若没有出现，重启该 DSH profile。
@@ -169,7 +171,8 @@ Node 无法表达官方握手。OpenSSL 自行排列扩展顺序，也不提供�
 | 现象 | 处理 |
 |---|---|
 | 安装后没有模型 | 确认目标 profile、确认插件已启用、重启 DSH、检查网络。 |
-| HTTP 429 | 稍后重试；若持续出现，先确认插件为最新版本。已配置代理时在设置里查看状态。 |
+| HTTP 429 / `FreeUsageLimitError` | OpenCode 拒绝了免费请求；报错本身不能区分配额耗尽和其他免费通道限制。若日志有 `serverRetryAfterMs`，可参考上游建议的等待时间（毫秒）后再试，或改用你已获授权的模型提供方。清除本地冷却不能解除上游拒绝。 |
+| 其他 HTTP 429 | 稍后重试；若持续出现，先确认插件为最新版本。已配置代理时在设置里查看状态。 |
 | HTTP 403 或 503 | 检查插件更新与上游状态后重试；这类错误不会触发代理轮换。持续出现请反馈。 |
 | 工具调用失败 | 查看 **诊断日志** 标签；DSH 从未声明的调用无法被派发。 |
 
@@ -193,7 +196,7 @@ pnpm test
 
 ```sh
 pnpm pack
-dsh plugin --profile desktop add ./dsh-opencode-bridge-1.2.3.tgz
+dsh plugin --profile desktop add ./dsh-opencode-bridge-1.2.4.tgz
 ```
 
 </details>

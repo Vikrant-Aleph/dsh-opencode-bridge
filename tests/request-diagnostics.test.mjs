@@ -134,10 +134,27 @@ test('the live log tool advertises the diagnostics version without requiring a m
   assert.match(result.text, /request diagnostics: v1/)
 })
 
-test('a real adapter failure logs two redacted summaries at the existing failure severity', async t => {
+test('an upstream free-usage refusal is surfaced once without asserting quota exhaustion', async t => {
   const f = fixture('warn')
-  t.mock.method(globalThis, 'fetch', async () => Response.json({ error: { type: 'FreeUsageLimitError', message: 'Free usage limit reached' } }, { status: 429 }))
-  assert.equal((await collect(f.a)).failure.code, 'FREE_USAGE_LIMIT')
+  const message = 'Free usage limit reached. Free models work in OpenCode (https://opencode.ai); subscribe to OpenCode Go to keep going: https://opencode.ai/go'
+  let requests = 0
+  t.mock.method(globalThis, 'fetch', async () => {
+    requests++
+    return Response.json({ error: { type: 'FreeUsageLimitError', message } }, { status: 429, headers: { 'retry-after': '46138' } })
+  })
+  const terminal = await collect(f.a)
+  assert.equal(terminal.kind, 'error')
+  assert.equal(terminal.failure.code, 'FREE_USAGE_LIMIT')
+  assert.equal(terminal.failure.status, 429)
+  assert.equal(terminal.failure.message, message)
+  assert.equal(terminal.failure.providerRetryAfterMs, undefined)
+  assert.equal(requests, 1)
+  const failure = f.logs.find(row => row.scope === 'adapter' && row.event === 'stream failed')
+  assert.equal(failure.data.reason, 'free_usage_limit')
+  assert.equal(failure.data.upstreamType, 'FreeUsageLimitError')
+  assert.equal(failure.data.serverRetryAfterMs, 46_138_000)
+  assert.equal(failure.data.retryEligible, false)
+  assert.ok(!JSON.stringify(f.logs).includes(message))
   const logs = f.logs.filter(row => row.scope === 'request')
   assert.equal(logs.length, 2)
   assert.ok(logs.every(row => row.severity === 'error'))

@@ -169,7 +169,7 @@ After the model issues a call, execution and permissions stay in DSH; the bridge
 ## 6. Error handling and diagnostics
 
 - **Streaming**: incremental SSE parse; a stream failure after output starts is not replayed (`PARTIAL_STREAM_ERROR`).
-- **Free-quota refusal**: 429 + `FreeUsageLimitError` → `FREE_USAGE_LIMIT`, turn ends, no auto-retry, no retry wait passed on; raw `Retry-After` kept only in diagnostics.
+- **Free-tier refusal**: 429 + `FreeUsageLimitError` → `FREE_USAGE_LIMIT`. The turn ends without an automatic retry or a retry delay; the raw `Retry-After` stays in diagnostics. The log normally records `free_usage_limit` without inferring quota exhaustion. It still records `endpoint_unavailable` when the upstream returns the exact endpoint-unavailable message.
 - **Wait scope**: new requests inherit no per-model wait; no in-memory model lock, no cooldown files; upgrade clears legacy files.
 - **Transient rate limit**: retries scheduled by DSH (max 2, initial 2s, jitter 0.2); retryable wait capped at 15 min, raw value in diagnostics.
 - **Clear cooling**: one RPC synchronously clears pool waits, backoff counters and legacy files; no restart needed.

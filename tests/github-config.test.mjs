@@ -101,6 +101,34 @@ test('publish job alone can write and refuses tag drift or overwriting an existi
   assert.doesNotMatch(runs, /\b(?:npm|pnpm)\s+publish\b/)
   assert.equal(publish.steps.find(step => step.env?.GH_TOKEN)?.env.GH_TOKEN, '${{ github.token }}')
 })
+test('ordinary CI checks PRs and main without publishing credentials or live probes', () => {
+  const checks = yaml('.github/workflows/checks.yml')
+  const release = yaml('.github/workflows/release.yml').jobs.build.steps
+  assert.deepEqual(checks.on, { pull_request: null, push: { branches: ['main'] } })
+  assert.deepEqual(checks.permissions, { contents: 'read' })
+  assert.deepEqual(Object.keys(checks.jobs), ['check'])
+  const job = checks.jobs.check
+  assert.equal(job['runs-on'], 'ubuntu-latest')
+  assert.ok(Number.isInteger(job['timeout-minutes']) && job['timeout-minutes'] > 0)
+  assert.equal(job.permissions, undefined, 'do not override the read-only workflow token')
+  assert.equal(job.environment, undefined, 'do not attach a deployment environment')
+  const actions = job.steps.filter(step => step.uses)
+  const expected = ['actions/checkout', 'actions/setup-node', 'pnpm/action-setup']
+  assert.deepEqual(actions.map(step => step.uses.split('@')[0]), expected)
+  for (const step of actions) {
+    assert.match(step.uses, /@[a-f0-9]{40}$/)
+  }
+  const [checkout, node, pnpm] = actions
+  assert.equal(checkout.with['persist-credentials'], false)
+  assert.equal(node.with['node-version'], release.find(step => step.uses?.startsWith('actions/setup-node@')).with['node-version'])
+  assert.equal(pnpm.with.version, release.find(step => step.uses?.startsWith('pnpm/action-setup@')).with.version)
+  assert.equal(pnpm.with.run_install, false)
+  assert.deepEqual(job.steps.flatMap(step => step.run?.trim().split(/\s*\r?\n\s*/) ?? []), [
+    'pnpm install --frozen-lockfile', 'pnpm typecheck', 'pnpm build', 'pnpm test',
+  ])
+  assert.doesNotMatch(read('.github/workflows/checks.yml'), /\bsecrets\s*\.|\b(?:GH|NPM|NODE_AUTH)_TOKEN\b|\bpull_request_target\b/)
+})
+
 test('modern pnpm workspace settings and lockfile match the legacy project setting', () => {
   const workspace = yaml('pnpm-workspace.yaml')
   const lock = yaml('pnpm-lock.yaml')

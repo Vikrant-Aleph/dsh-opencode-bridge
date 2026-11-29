@@ -27,13 +27,15 @@ Also included:
 
 ## Install
 
+If this version is not yet on npm, download the `.tgz` from [GitHub Releases](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/releases) and use the local install command below.
+
 ### In DSH Desktop
 
 1. Open **Plugins** in the sidebar, then click **Add plugin** in the top-right corner.
 2. Enter:
 
    ```text
-   dsh-opencode-bridge@1.2.3
+   dsh-opencode-bridge@1.2.4
    ```
 
 3. Prefer the official npm registry under **Installation source**; mirrors may lag.
@@ -42,13 +44,13 @@ Also included:
 ### From the command line
 
 ```sh
-dsh plugin --profile desktop add dsh-opencode-bridge@1.2.3
+dsh plugin --profile desktop add dsh-opencode-bridge@1.2.4
 ```
 
 Replace `desktop` with your profile. If `dsh` is not on your `PATH`:
 
 ```sh
-npx @deepseek-ai/dsh plugin --profile desktop add dsh-opencode-bridge@1.2.3
+npx @deepseek-ai/dsh plugin --profile desktop add dsh-opencode-bridge@1.2.4
 ```
 
 Then pick a model under **OpenCode Bridge** in the model picker. If none appears, restart that DSH profile.
@@ -169,7 +171,8 @@ Diagnostic logs keep up to seven days of records, in at most five files of 512 K
 | Problem | What to try |
 |---|---|
 | No models after installation | Check the target profile, confirm the plugin is enabled, restart DSH, verify network access. |
-| HTTP 429 | Retry later. If it persists, check that the plugin is up to date. With proxies configured, check their status in Settings. |
+| HTTP 429 / `FreeUsageLimitError` | OpenCode declined the free request. The error alone cannot distinguish an exhausted quota from other free-tier restrictions. If the log includes `serverRetryAfterMs`, use the upstream wait hint (in milliseconds) before trying again, or use a model provider you are authorized to access. Clearing local cooldowns cannot lift the upstream refusal. |
+| Other HTTP 429 | Retry later. If it persists, check that the plugin is up to date. With proxies configured, check their status in Settings. |
 | HTTP 403 or 503 | Check for plugin updates and upstream status, then retry. These do not trigger proxy failover. Report persistent cases. |
 | Tool calls fail | Check the **Diagnostic log** tab; a call DSH never declared cannot be dispatched. |
 
@@ -193,7 +196,7 @@ Build output is not committed. To install a local build:
 
 ```sh
 pnpm pack
-dsh plugin --profile desktop add ./dsh-opencode-bridge-1.2.3.tgz
+dsh plugin --profile desktop add ./dsh-opencode-bridge-1.2.4.tgz
 ```
 
 </details>

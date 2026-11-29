@@ -62,7 +62,16 @@ test('non-JSON/null/odd bodies cannot mask HTTP status', async () => {
 })
 
 test('reason recognizes fixed endpoint/rate/quota/type but never substrings from arbitrary prose', async () => {
-  for (const [message, type, reason] of [['Rate limit exceeded', undefined, 'rate_limit'], ['Quota exceeded', undefined, 'quota_exceeded'], ['anything', 'FreeUsageLimitError', 'quota_exceeded'], ['anything', 'rate_limit_error', 'rate_limit'], ['secret Endpoint is unavailable', undefined, 'upstream_http_error']]) {
+  for (const [message, type, reason] of [
+    ['Rate limit exceeded', undefined, 'rate_limit'],
+    ['Quota exceeded', undefined, 'quota_exceeded'],
+    ['anything', 'QuotaExceededError', 'quota_exceeded'],
+    [undefined, 'FreeUsageLimitError', 'free_usage_limit'],
+    ['Usage limit exceeded', 'FreeUsageLimitError', 'free_usage_limit'],
+    ['Endpoint is unavailable.', 'FreeUsageLimitError', 'endpoint_unavailable'],
+    ['anything', 'rate_limit_error', 'rate_limit'],
+    ['secret Endpoint is unavailable', undefined, 'upstream_http_error'],
+  ]) {
     assert.equal((await httpError(response(429, { message, type }))).diagnostics.reason, reason)
   }
 })

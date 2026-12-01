@@ -28,7 +28,7 @@ Within that boundary, attitude splits by whether the gateway currently checks it
 | `skill` description | The recognized `skill` description is fingerprinted: the wire always carries the official text (DSH wording is refused); `skill` is a direct tool like `subagent` | §2.2, `docs/evidence/skill-direct-gate-2026-11-25.json` |
 | An `<env>` block in the system prompt | Environment instructions appended after the DSH prompt | §2.2 |
 
-The official client always sends these shapes, so a user cannot remove them. The three tool-declaration gates — at least one tool, name shape, and not many rich tools at once —are together in §2.2.
+The official client always sends these shapes, so a user cannot remove them. The three tool-declaration gates are together in §2.2: at least one tool, name shape, and not many rich tools at once.
 
 ---
 

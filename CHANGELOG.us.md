@@ -6,6 +6,10 @@ Releases are published from `v*` tags, and the notes on the release page are tak
 
 ## [Unreleased]
 
+### Changed
+
+- **Documentation style optimization.** Load the matching humanizer skill before writing project documentation: `humanizer-zh` for Chinese and `humanizer` for English. Preserve facts, certainty, author voice, protected content, and bilingual sync; leave already-compliant or unnecessary changes untouched; do not rewrite `TASK` or historical task/review records; preserve existing uncommitted changes. The rule is recorded in both `AGENTS.md` and `docs/development.md`.
+
 ## [1.2.4] - 2026-11-29
 
 ### Fixed

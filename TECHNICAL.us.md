@@ -82,7 +82,7 @@ The bridge reads the direct parent and subagent marker from DSH's session header
 
 The session id reproduces the CLI encoding: `ses_` + a 48-bit time field (descending `~(ms*0x1000+counter)`, small counter) + 14 base62 chars. `x-opencode-project` follows the capture-verified official rule: git checkout → `sha1("git-remote:"+normalized remote)`; otherwise →`sha1("directory:"+realpath)` ([project-identity.ts](src/project-identity.ts)).
 
-Why: the gateway compares UA and session headers as client identity; missing or wrong is refused. A versioned foreign product token (e.g. `deepseek-harness/<n>`) is refused, so DSH attribution is off by default (`userAgentAttribution` enables it). The project value is not checked; deriving it only matches the official client. Tracing headers are sent by the official client only with OTEL on; the bridge's early capture-based default minted a pair, an addition — disable `tracing` to match the default.
+Why: the gateway compares UA and session headers as client identity; missing or wrong is refused. A versioned foreign product token (e.g. `deepseek-harness/<n>`) is refused, so DSH attribution is off by default (`userAgentAttribution` enables it). The project value is not checked; deriving it only matches the official client. Tracing headers are sent by the official client only with OTEL on; the bridge's early capture-based default minted a pair, an addition. Disable `tracing` to match the default.
 
 ### 2.2 Body, system prompt and tool declarations
 
@@ -101,7 +101,7 @@ The outgoing body consists of (key order matches the official):
 
 `tool_choice` and `prompt_cache_key` are not sent (the captured client has neither); `temperature`/`stop`/`reasoning_effort` are forwarded when present. [preventive] The always-on output limit and key order are not currently checked; aligning them is preemption (`docs/evidence/tools-field-and-token-budget-2026-11-14.json`).
 
-**System prompt**: one `system` message = DSH prompt + environment instructions, joined with `\n`. [checked] It must contain an `<env>` block: a 177-byte prompt with only the block passes, without it is refused (`docs/evidence/bun-env-hypothesis.json`). [user-free] The values are not checked — rewriting paths or flipping the git flag still passes (`docs/evidence/bun-env-strictness.json`); the plugin still generates them from the real directory so they are useful. [preventive] The official date line (frozen per session), intro sentence, 5th line (tmp preference), worktree-root/upward-git derivations and multi-turn `<system-update>` are not checked; the bridge copies them as insurance. The official harness text and Code Mode catalogue are not required — a synthetic catalogue passes too (`docs/evidence/bun-synthetic-catalog.json`).
+**System prompt**: one `system` message = DSH prompt + environment instructions, joined with `\n`. [checked] It must contain an `<env>` block: a 177-byte prompt with only the block passes, without it is refused (`docs/evidence/bun-env-hypothesis.json`). [user-free] The values are not checked: rewriting paths or flipping the git flag still passes (`docs/evidence/bun-env-strictness.json`); the plugin still generates them from the real directory so they are useful. [preventive] The official date line (frozen per session), intro sentence, 5th line (tmp preference), worktree-root/upward-git derivations and multi-turn `<system-update>` are not checked; the bridge copies them as insurance. The official harness text and Code Mode catalogue are not required; a synthetic catalogue passes too (`docs/evidence/bun-synthetic-catalog.json`).
 
 **Tool declarations**: [user-free] the list content does not identify the client (a user can send any list/prompt via the official client, `docs/evidence/user-customization-round2-2026-11-13.json`, `user-add-tools-2026-11-13.json`), so only the caller's own tools are declared. But the shape has three [checked] requirements:
 
@@ -109,7 +109,7 @@ The outgoing body consists of (key order matches the official):
 2. **Name shape.** Unrecognized names with underscores/dashes/dots/capitals are refused; recognized names may carry separators; at least one recognized name. `planTools` reduces to `[a-z0-9]` (counter on collision) and keeps a map back. This caused every refusal before 1.0.4 (error looked like quota exhaustion).
 3. **Not many rich tools at once.** Real descriptions and complex schemas each trigger refusal (`docs/evidence/tool-gate-codemode-2026-11-17.json`).
 
-**skill declaration**: the official client registers `skill` with `codemode:false` — like `subagent`, it stays on the native tool list and the model calls it directly, not through `execute`; the bridge likewise declares it direct when the step admits it, keeping it out of the SDK and out of `execute`'s nested tool set. [checked] The gateway fingerprints the recognized `skill` description: DSH's own wording is refused (`FreeUsageLimitError`) while the official text passes (`docs/evidence/skill-direct-gate-2026-11-25.json`), so the wire always carries the official `skill` description; the input stays DSH's `{name}` (also accepted), so dispatch needs no argument rewrite. See §5 for execution and permissions.
+**skill declaration**: the official client registers `skill` with `codemode:false`. Like `subagent`, it stays on the native tool list and the model calls it directly, not through `execute`; the bridge likewise declares it direct when the step admits it, keeping it out of the SDK and out of `execute`'s nested tool set. [checked] The gateway fingerprints the recognized `skill` description: DSH's own wording is refused (`FreeUsageLimitError`) while the official text passes (`docs/evidence/skill-direct-gate-2026-11-25.json`), so the wire always carries the official `skill` description; the input stays DSH's `{name}` (also accepted), so dispatch needs no argument rewrite. See §5 for execution and permissions.
 
 **Code Mode** keeps the wire list small. The anchors are not callable; `execute` and an admitted `subagent`/`skill` are. DSH's SDK renderer lists the remaining admitted tools in the system prompt with their real return types (`read`, for example, returns `{lines,totalLines}`). `subagent` keeps DSH's own argument schema. See §5 for execution and permissions.
 
@@ -124,7 +124,7 @@ The official client runs on Bun; Node's TLS cannot express the same `ClientHello
 | `curvesList` | Drop the extra `MLKEM768` group; keep `X25519MLKEM768:X25519:P-256:P-384`. |
 | `sigalgsList` | `0x0807` is ed25519, `0x0603` spelled `ECDSA+SHA512`; completes the captured 11. |
 | Header casing | `Authorization`/`Content-Type`/`User-Agent`/`Connection`/`Accept`/`Host`/`Accept-Encoding`/`Content-Length` capitalised as captured. |
-| Header positions | `Host`/`Accept-Encoding`/`Content-Length` supplied explicitly at positions 14–16. |
+| Header positions | `Host`/`Accept-Encoding`/`Content-Length` supplied explicitly at positions 14-16. |
 
 After these, the `ClientHello` has zero extension mismatches and is 1482 bytes. The request **header** text (dynamic values normalised) matches the capture apart from `x-opencode-project`; this is a header-shape comparison, not a whole-request byte match (the two records are 23,073 vs 951 bytes, different bodies) (`docs/evidence/clienthello-deep-2026-11-13.json`, `byte-exact-2026-11-13.json`). A persistent Transport reuses one connection across turns; only `http/1.1` is offered, no `h2`.
 
@@ -148,7 +148,7 @@ Message mapping (DSH → wire):
 | DSH | Wire |
 |---|---|
 | `options.system` / `role:system` | folded into the leading `system` (§2.2) |
-| `role:developer` | dropped — tool changes already in `options.tools` |
+| `role:developer` | dropped; tool changes are already in `options.tools` |
 | `role:tool` | `{role:tool, tool_call_id, content}`; empty result sends `''` |
 | `role:assistant` | `content` texts joined with `''`; `null` only when tool calls exist and no text; `reasoning_content` when reasoning exists or the model requires it |
 | user content | text/`image_url` kept in order on vision routes |

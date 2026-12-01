@@ -6,7 +6,7 @@
 
 中文 | [English](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/blob/main/README.us.md)
 
-在 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（DSH）里使用[OpenCode](https://opencode.ai) 的免费模型——无需 OpenCode 账号或 API Key。另含可选的上下文精简与出口轮换。
+在 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（DSH）里使用[OpenCode](https://opencode.ai) 的免费模型，无需 OpenCode 账号或 API Key。另含可选的上下文精简与出口轮换。
 
 ![OpenCode Bridge 在 DSH 中的位置：DSH agent loop 经 LlmAdapter 调用本插件，插件复刻官方客户端协议后请求 opencode.ai 网关](https://raw.githubusercontent.com/Vikrant-Aleph/dsh-opencode-bridge/main/assets/dsh-opencode-bridge-updated-zh.webp)
 
@@ -59,7 +59,7 @@ npx @deepseek-ai/dsh plugin --profile desktop add dsh-opencode-bridge@1.2.4
 
 ## OpenCode 如何判定客户端
 
-以下结论全部来自实测——单变量、同一运行时、对真实网关验证。
+以下结论全部来自实测：单变量、同一运行时、对真实网关验证。
 
 ### 网关会检查什么
 
@@ -72,7 +72,7 @@ npx @deepseek-ai/dsh plugin --profile desktop add dsh-opencode-bridge@1.2.4
 | **工具声明内容** | 一次声明大量富工具（真实描述 + 复杂 schema）会被拒；同尺寸的中性工具块可通过。 |
 | **`skill` 描述** | 被识别的 `skill` 描述受指纹比对：DSH 自己的措辞被拒、官方原文通过；插件对直连的 `skill` 恒发官方描述。 |
 
-这些检查由官方客户端的形态满足，因此能当作客户端检查。用户可以改写系统提示、裁剪工具清单，但客户端仍会追加 `<env>` 块、声明工具。工具声明内容这条，官方客户端靠 Code Mode 满足——线上只留少量工具，完整目录进系统提示词；插件对免费模型也改用 Code Mode 规避。
+这些检查由官方客户端的形态满足，因此能当作客户端检查。用户可以改写系统提示、裁剪工具清单，但客户端仍会追加 `<env>` 块、声明工具。工具声明内容这条，官方客户端靠 Code Mode 满足：线上只留少量工具，完整目录进系统提示词；插件对免费模型也改用 Code Mode 规避。
 
 工具名这条容易被误读：网关对不合规的名称返回 `FreeUsageLimitError`，与配额耗尽的报错一样。插件在发送前转换名称，收到模型返回的调用后再还原，所以工具调用不受影响。
 
@@ -86,7 +86,7 @@ npx @deepseek-ai/dsh plugin --profile desktop add dsh-opencode-bridge@1.2.4
 
 ### 口径与证据
 
-「目前」= **2026-11-17**（最后一次活体探针；本文更新于 2026-11-18）。以上为 2026-11-13 至2026-11-17 的观测，不是规范。完整证据链与被排除的假设见[伪装原则](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/blob/main/CAMOUFLAGE.md)。
+「目前」= **2026-11-17**（最后一次活体探针；本文更新于 2026-11-18）。以上为 2026-11-13 至 2026-11-17 的观测，不是规范。完整证据链与被排除的假设见[伪装原则](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/blob/main/CAMOUFLAGE.md)。
 
 ## TLS 与 HTTP 指纹伪装（目前不检测，仅预防）
 
@@ -96,15 +96,15 @@ npx @deepseek-ai/dsh plugin --profile desktop add dsh-opencode-bridge@1.2.4
 
 ### TLS 指纹伪装
 
-Node 无法表达官方握手。OpenSSL 自行排列扩展顺序，也不提供后量子 key share，产生的 hello 与官方客户端不同（约 270 字节，官方是 1482）。插件因此把握手交给[`wreq-js`](https://github.com/sqdshguy/wreq-js)——基于 BoringSSL 的 Rust 引擎，与官方客户端用同一套底层 TLS 库。
+Node 无法表达官方握手。OpenSSL 自行排列扩展顺序，也不提供后量子 key share，产生的 hello 与官方客户端不同（约 270 字节，官方是 1482）。插件因此把握手交给[`wreq-js`](https://github.com/sqdshguy/wreq-js)。这是基于 BoringSSL 的 Rust 引擎，与官方客户端用同一套底层 TLS 库。
 
 | 元素 | 值 |
 |---|---|
 | 加密套件 | 抓包中的 17 个，顺序一致，以 `TLS_AES_128_GCM_SHA256`、`TLS_AES_256_GCM_SHA384`、`TLS_CHACHA20_POLY1305_SHA256` 开头 |
-| 支持的曲线组 | `X25519MLKEM768`、`X25519`、`P-256`、`P-384`——默认配置还会额外提供一个 `MLKEM768` 组；官方客户端没有这个组，因此要去掉 |
+| 支持的曲线组 | `X25519MLKEM768`、`X25519`、`P-256`、`P-384`。默认配置还会额外提供一个 `MLKEM768` 组；官方客户端没有这个组，因此要去掉 |
 | 签名算法 | 抓包中的 11 个，顺序一致。其中两个容易搞错：`0x0807` 是 **ed25519**，不是 `rsa_pss_pss_sha256`（后者是 `0x0809`）；`0x0603` 是 `ecdsa_secp521r1_sha512`，BoringSSL 中写作 `ECDSA+SHA512` |
 | 扩展 | 抓包中的 12 个，顺序一致，并关闭 GREASE、ECH 与 ALPS |
-| ALPN | 仅 `http/1.1`——官方客户端从不提供 `h2`，所以 HTTP/2 设置不属于它的指纹 |
+| ALPN | 仅 `http/1.1`。官方客户端从不提供 `h2`，所以 HTTP/2 设置不属于它的指纹 |
 | 结果 | `ClientHello` 为 1482 字节；归一化随机数、会话 ID 与 key_share 载荷后，与抓包逐字节相同 |
 
 ### HTTP 指纹伪装
@@ -112,12 +112,12 @@ Node 无法表达官方握手。OpenSSL 自行排列扩展顺序，也不提供�
 | 元素 | 细节 |
 |---|---|
 | 头名称与大小写 | `Authorization`、`Content-Type`、`User-Agent`、`Connection`、`Accept`、`Host`、`Accept-Encoding`、`Content-Length` 按抓包大写；自定义的 `b3`、`traceparent`、`x-opencode-*` 保持小写 |
-| 头顺序 | 按抓包顺序，包括把 `Host`、`Accept-Encoding`、`Content-Length` 放在第 14–16 位——它们被显式提供，否则传输层会把它们追加到末尾 |
+| 头顺序 | 按抓包顺序，包括把 `Host`、`Accept-Encoding`、`Content-Length` 放在第 14 至 16 位；它们被显式提供，否则传输层会把它们追加到末尾 |
 | `Accept-Encoding` | `gzip, deflate, br, zstd`，即 Bun 的默认值；Node 的默认值缺少 `br` 与 `zstd` |
 | `Connection` | `keep-alive`，并使用跨轮次复用的持久连接池 |
-| 刻意不发送 | 不发送 `sec-ch-ua*`、`sec-fetch-*`、`priority`、`accept-language`——浏览器模拟会默认加上这些，而官方客户端从不发送，因此显式抑制 |
+| 刻意不发送 | 不发送 `sec-ch-ua*`、`sec-fetch-*`、`priority`、`accept-language`。浏览器模拟会默认加上这些，而官方客户端从不发送，因此显式抑制 |
 
-最终伪装的请求**头**（动态值归一化后）与官方抓包一致，唯一例外是 `x-opencode-project`——它由工作目录推导。这是头形态比对，不是整请求逐字节一致：正文因提示不同而尺寸不同（抓包 23,073 字节、插件示例 951 字节）。
+最终伪装的请求**头**（动态值归一化后）与官方抓包一致，唯一例外是 `x-opencode-project`，它由工作目录推导。这是头形态比对，不是整请求逐字节一致：正文因提示不同而尺寸不同（抓包 23,073 字节、插件示例 951 字节）。
 
 `wreq-js` 是**可选**依赖。缺少原生绑定时，插件回退到普通 `fetch`，失去 TLS 对齐但仍能工作。某些代理环境下普通 `fetch` 根本连不上，所以这层传输的价值不止于指纹。
 
@@ -141,7 +141,7 @@ Node 无法表达官方握手。OpenSSL 自行排列扩展顺序，也不提供�
 
 打开 **设置 → OpenCode Bridge → 上下文精简**，启用 **精简已完成轮次的思考**。默认关闭（完整回放）。
 
-只清除已确认成功完成轮次的思考。当前工具链、不确定或被中断的历史保持不变，必需的`reasoning_content` 字段照常发送。该设置只影响新请求，不删除本地历史，也不打断进行中的请求。节省幅度取决于上游，DSH 的本地估算可能仍按完整历史计算；影响连续性就关掉。
+只清除已确认成功完成轮次的思考。当前工具链、不确定或被中断的历史保持不变，必需的 `reasoning_content` 字段照常发送。该设置只影响新请求，不删除本地历史，也不打断进行中的请求。节省幅度取决于上游，DSH 的本地估算可能仍按完整历史计算；影响连续性就关掉。
 
 ## 可选出口轮换
 
@@ -162,7 +162,7 @@ Node 无法表达官方握手。OpenSSL 自行排列扩展顺序，也不提供�
 - **非官方项目。** 与 OpenCode、DeepSeek 均无隶属关系。上游协议、模型与免费额度都可能变化，不保证持续可用。
 - **第三方处理。** 模型请求会发送到 OpenCode 的服务；配置代理后会经过你的代理。请勿发送你不愿交给这些第三方的内容。
 - **附件。** 图片输入取决于每个模型声明支持的能力。DSH 负责准备请求版本并执行图片预算与卸载决策；普通文件以文本句柄表示。图片字节与 data URL 不会写入诊断日志。
-- **凭据与日志。** 代理密码以明文保存在本地。SOCKS 自身不加密用户名/密码认证——请使用可信代理与网络，不要公开配置文件，分享日志与截图前先检查敏感信息。
+- **凭据与日志。** 代理密码以明文保存在本地。SOCKS 自身不加密用户名/密码认证。请使用可信代理与网络，不要公开配置文件，分享日志与截图前先检查敏感信息。
 
 ## 排查
 
@@ -176,7 +176,7 @@ Node 无法表达官方握手。OpenSSL 自行排列扩展顺序，也不提供�
 | HTTP 403 或 503 | 检查插件更新与上游状态后重试；这类错误不会触发代理轮换。持续出现请反馈。 |
 | 工具调用失败 | 查看 **诊断日志** 标签；DSH 从未声明的调用无法被派发。 |
 
-发现 bug 或想提需求，请[选择 Issue 表单](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/issues/new/choose)，并附上版本、复现步骤与预期/实际行为。提交前请先脱敏——不要包含 API Key、代理密码或私人对话。
+发现 bug 或想提需求，请[选择 Issue 表单](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/issues/new/choose)，并附上版本、复现步骤与预期/实际行为。提交前请先脱敏。不要包含 API Key、代理密码或私人对话。
 
 ## 开发与文档
 
@@ -219,7 +219,7 @@ dsh plugin --profile desktop add ./dsh-opencode-bridge-1.2.4.tgz
 - [1624318455/dsh-plugin-adapter](https://github.com/1624318455/dsh-plugin-adapter)
 - [randomix777/dsh-opencode-zen](https://github.com/randomix777/dsh-opencode-zen)
 - [seonzzy/dsh-zen-adapter](https://github.com/seonzzy/dsh-zen-adapter)
-- [jasonxu114514/opencode2api](https://github.com/jasonxu114514/opencode2api) —— 只参考了其 issue中关于免费额度随出口 IP 累积衰减的记录，未使用其代码（该项目为 GPL-3.0）
+- [jasonxu114514/opencode2api](https://github.com/jasonxu114514/opencode2api)。只参考了其 issue 中关于免费额度随出口 IP 累积衰减的记录，未使用其代码（该项目为 GPL-3.0）
 
 ## 许可
 

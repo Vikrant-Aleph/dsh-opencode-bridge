@@ -6,7 +6,7 @@
 
 [中文](README.md) | English
 
-Use [OpenCode](https://opencode.ai)'s free models in [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH) — no OpenCode account or API key needed. Optional context trimming and egress rotation are included.
+Use [OpenCode](https://opencode.ai)'s free models in [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH), with no OpenCode account or API key needed. Optional context trimming and egress rotation are included.
 
 ![Where OpenCode Bridge sits in DSH: the DSH agent loop calls this plugin through its LlmAdapter, and the plugin requests the opencode.ai gateway using the official client protocol](https://raw.githubusercontent.com/Vikrant-Aleph/dsh-opencode-bridge/main/assets/dsh-opencode-bridge-updated-en.webp)
 
@@ -59,7 +59,7 @@ No API key or hand-edited configuration is needed. Model-list changes reach the 
 
 ## How OpenCode identifies a client
 
-Everything below was measured — one variable at a time, from a single runtime, against the real gateway.
+Everything below was measured one variable at a time, from a single runtime, against the real gateway.
 
 ### What the gateway checks
 
@@ -72,7 +72,7 @@ Everything below was measured — one variable at a time, from a single runtime,
 | **Tool declaration content** | Declaring many rich tools at once (real descriptions + complex schemas) is refused; a same-size neutral tool block passes. |
 | **`skill` description** | The recognized `skill` description is fingerprinted: DSH's own wording is refused, the official text passes; the plugin always sends the official description for the direct `skill` tool. |
 
-These checks are satisfied by the official client's own form, which is why they work as a client check. A user can rewrite the system prompt and prune the tool list, but the client still appends an `<env>` block and still declares tools. The declaration-content check is satisfied by the official client's Code Mode — only a few tools on the wire, the full catalog in the system prompt; the plugin uses Code Mode for the free models too.
+These checks are satisfied by the official client's own form, which is why they work as a client check. A user can rewrite the system prompt and prune the tool list, but the client still appends an `<env>` block and still declares tools. The declaration-content check is satisfied by the official client's Code Mode: only a few tools on the wire, the full catalog in the system prompt. The plugin uses Code Mode for the free models too.
 
 Tool names are easy to misread: the gateway answers a non-conforming name with `FreeUsageLimitError`, the same error it returns when the quota is spent. The plugin converts names on the way out and restores the original on the way back, so tool calls are unaffected.
 
@@ -96,15 +96,15 @@ It exists to cover fingerprint checks that may be added later, and to make this 
 
 ### TLS fingerprint
 
-Node cannot express the official handshake. OpenSSL orders extensions itself and offers no post-quantum key share, producing a different hello (roughly 270 bytes against 1482). The plugin therefore delegates the handshake to [`wreq-js`](https://github.com/sqdshguy/wreq-js), a Rust engine on BoringSSL — the same underlying TLS library the official client uses.
+Node cannot express the official handshake. OpenSSL orders extensions itself and offers no post-quantum key share, producing a different hello (roughly 270 bytes against 1482). The plugin therefore delegates the handshake to [`wreq-js`](https://github.com/sqdshguy/wreq-js), a Rust engine on BoringSSL, the same underlying TLS library the official client uses.
 
 | Element | Value |
 |---|---|
 | Cipher suites | The captured 17, in capture order, starting `TLS_AES_128_GCM_SHA256`, `TLS_AES_256_GCM_SHA384`, `TLS_CHACHA20_POLY1305_SHA256` |
-| Supported groups | `X25519MLKEM768`, `X25519`, `P-256`, `P-384` — the default profile also offers a bare `MLKEM768` group; the official client does not have it, so it is removed |
+| Supported groups | `X25519MLKEM768`, `X25519`, `P-256`, `P-384`. The default profile also offers a bare `MLKEM768` group; the official client does not have it, so it is removed |
 | Signature algorithms | The captured 11, in order. Two are easy to get wrong: `0x0807` is **ed25519**, not `rsa_pss_pss_sha256` (that is `0x0809`), and `0x0603` is `ecdsa_secp521r1_sha512`, written `ECDSA+SHA512` by BoringSSL |
 | Extensions | The captured 12, in capture order, with GREASE, ECH and ALPS disabled |
-| ALPN | `http/1.1` only — the official client never offers `h2`, so HTTP/2 settings are not part of its fingerprint |
+| ALPN | `http/1.1` only. The official client never offers `h2`, so HTTP/2 settings are not part of its fingerprint |
 | Result | A 1482-byte `ClientHello`; byte-identical to the capture once random fields, session id and key-share payloads are normalised |
 
 ### HTTP fingerprint
@@ -112,14 +112,14 @@ Node cannot express the official handshake. OpenSSL orders extensions itself and
 | Element | Detail |
 |---|---|
 | Header names and casing | `Authorization`, `Content-Type`, `User-Agent`, `Connection`, `Accept`, `Host`, `Accept-Encoding`, `Content-Length` are capitalised as captured; the custom `b3`, `traceparent` and `x-opencode-*` headers stay lowercase |
-| Header order | The captured order, including `Host`, `Accept-Encoding` and `Content-Length` in positions 14–16 — supplied explicitly, because the transport would otherwise append them at the end |
+| Header order | The captured order, including `Host`, `Accept-Encoding` and `Content-Length` in positions 14-16, supplied explicitly because the transport would otherwise append them at the end |
 | `Accept-Encoding` | `gzip, deflate, br, zstd`, Bun's default; Node's default omits `br` and `zstd` |
 | `Connection` | `keep-alive`, over a persistent pooled connection reused across turns |
-| Deliberately absent | No `sec-ch-ua*`, `sec-fetch-*`, `priority` or `accept-language` — browser emulation adds these by default and the official client never sends them, so they are explicitly suppressed |
+| Deliberately absent | No `sec-ch-ua*`, `sec-fetch-*`, `priority` or `accept-language`. Browser emulation adds these by default and the official client never sends them, so they are explicitly suppressed |
 
 The resulting request **headers** (dynamic values normalised) match the capture apart from `x-opencode-project`, which is derived from the working directory. This is a header-shape comparison, not a whole-request byte match: the bodies differ in size because the prompts differ (23,073 bytes captured vs 951 in the plugin example).
 
-`wreq-js` is an **optional** dependency. Without its native binding the plugin falls back to plain `fetch`, losing the TLS alignment but still working — and in some proxy setups plain `fetch` cannot connect at all, so the transport has value beyond fingerprinting.
+`wreq-js` is an **optional** dependency. Without its native binding the plugin falls back to plain `fetch`, losing the TLS alignment but still working. In some proxy setups plain `fetch` cannot connect at all, so the transport has value beyond fingerprinting.
 
 ## Preventive body & system-prompt camouflage (not currently checked)
 
@@ -141,7 +141,7 @@ Beyond the transport, the official client always sends a set of details in the b
 
 Open **Settings → OpenCode Bridge → Context trimming** and enable **Trim reasoning from completed turns**. Off by default (full replay).
 
-Only reasoning from confirmed successful turns is cleared; the current tool chain and uncertain or interrupted history stay intact, and required `reasoning_content` fields are still sent. The setting affects new requests only, leaves local history untouched, and does not interrupt a running request. Savings depend on the upstream, and DSH's local estimate may still count the full history — turn it off if continuity suffers.
+Only reasoning from confirmed successful turns is cleared; the current tool chain and uncertain or interrupted history stay intact, and required `reasoning_content` fields are still sent. The setting affects new requests only, leaves local history untouched, and does not interrupt a running request. Savings depend on the upstream, and DSH's local estimate may still count the full history. Turn it off if continuity suffers.
 
 ## Optional egress rotation
 
@@ -162,7 +162,7 @@ A `FreeUsageLimitError` ends the current run without automatic retries, egress r
 - **Unofficial project.** Not affiliated with OpenCode or DeepSeek. Upstream protocols, models and free quotas can change; continued availability is not guaranteed.
 - **Third-party processing.** Model requests go to OpenCode's service and, if configured, through your proxy. Do not send content you would not entrust to those parties.
 - **Attachments.** Image input follows each model's declared capability. DSH prepares request versions and applies the image budgets and offload decisions; ordinary files travel as text handles. Image bytes and data URLs never reach the diagnostic logs.
-- **Credentials and logs.** Proxy passwords are stored in plaintext locally. SOCKS authentication is not encrypted by SOCKS itself — use proxies and networks you trust, do not publish the configuration file, and check logs and screenshots before sharing them.
+- **Credentials and logs.** Proxy passwords are stored in plaintext locally. SOCKS authentication is not encrypted by SOCKS itself. Use proxies and networks you trust, do not publish the configuration file, and check logs and screenshots before sharing them.
 
 ## Troubleshooting
 
@@ -176,7 +176,7 @@ Diagnostic logs keep up to seven days of records, in at most five files of 512 K
 | HTTP 403 or 503 | Check for plugin updates and upstream status, then retry. These do not trigger proxy failover. Report persistent cases. |
 | Tool calls fail | Check the **Diagnostic log** tab; a call DSH never declared cannot be dispatched. |
 
-For bugs or feature requests, [choose an Issue form](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/issues/new/choose) and include versions, reproduction steps and expected versus actual behaviour. Redact logs first — never include API keys, proxy passwords or private conversations.
+For bugs or feature requests, [choose an Issue form](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/issues/new/choose) and include versions, reproduction steps and expected versus actual behaviour. Redact logs first. Never include API keys, proxy passwords or private conversations.
 
 ## Development and documentation
 
@@ -219,7 +219,7 @@ Every protocol behaviour was established by measuring the official client. The c
 - [1624318455/dsh-plugin-adapter](https://github.com/1624318455/dsh-plugin-adapter)
 - [randomix777/dsh-opencode-zen](https://github.com/randomix777/dsh-opencode-zen)
 - [seonzzy/dsh-zen-adapter](https://github.com/seonzzy/dsh-zen-adapter)
-- [jasonxu114514/opencode2api](https://github.com/jasonxu114514/opencode2api) — consulted only for its issue discussion of the free allowance decaying with egress IP; no code was used (that project is GPL-3.0)
+- [jasonxu114514/opencode2api](https://github.com/jasonxu114514/opencode2api). Consulted only for its issue discussion of the free allowance decaying with egress IP; no code was used (that project is GPL-3.0)
 
 ## License
 

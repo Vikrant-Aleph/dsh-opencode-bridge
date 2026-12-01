@@ -100,7 +100,7 @@ https://opencode.ai/inference/...
 
 不发 `tool_choice` 与 `prompt_cache_key`（抓包客户端两者皆无）；`temperature`/`stop`/`reasoning_effort`有则转发。【预防】恒发输出上限、键序等目前不被检查，对齐只为预防（对照见`docs/evidence/tools-field-and-token-budget-2026-11-14.json`）。
 
-**系统提示**：单条 `system` 消息＝DSH 提示 + 环境指令，用 `\n` 连接。【检测】必须含 `<env>` 块：仅含该块的 177 字节提示可过，去掉被拒（`docs/evidence/bun-env-hypothesis.json`）。【用户自由】块里的值不被校验，改写路径、翻转 git 标志仍过（`docs/evidence/bun-env-strictness.json`）；插件仍按真实目录生成使信息有用。【预防】官方的日期行（会话内冻结）、引导句、第 5 行（tmp 偏好）、worktree 根/向上 git 推导、多轮`<system-update>` 都不被检查，桥接照抄当保险。官方 harness 原文与 Code Mode 目录不需要——合成目录同样过（`docs/evidence/bun-synthetic-catalog.json`）。
+**系统提示**：单条 `system` 消息＝DSH 提示 + 环境指令，用 `\n` 连接。【检测】必须含 `<env>` 块：仅含该块的 177 字节提示可过，去掉被拒（`docs/evidence/bun-env-hypothesis.json`）。【用户自由】块里的值不被校验，改写路径、翻转 git 标志仍过（`docs/evidence/bun-env-strictness.json`）；插件仍按真实目录生成使信息有用。【预防】官方的日期行（会话内冻结）、引导句、第 5 行（tmp 偏好）、worktree 根/向上 git 推导、多轮`<system-update>` 都不被检查，桥接照抄当保险。官方 harness 原文与 Code Mode 目录不需要，合成目录同样过（`docs/evidence/bun-synthetic-catalog.json`）。
 
 **工具声明**：【用户自由】清单内容不标识客户端（用户可经官方客户端发任意清单与提示，见`docs/evidence/user-customization-round2-2026-11-13.json`、`user-add-tools-2026-11-13.json`），故只声明调用方自己的工具。但形态有三条【检测】要求：
 
@@ -108,7 +108,7 @@ https://opencode.ai/inference/...
 2. **名称形状。** 未识别名含下划线/连字符/点/大写被拒；网关认识的名可带分隔符；至少一个认识的名。`planTools` 净化为 `[a-z0-9]`（冲突加序号）并保留回映射。这是 1.0.4 前全被拒的原因（报错似配额耗尽）。
 3. **不能一次声明大量富工具。** 真实描述与复杂 schema 各自触发拒绝（`docs/evidence/tool-gate-codemode-2026-11-17.json`）。
 
-**skill 声明**：官方客户端把 `skill` 注册为 `codemode:false`——和 `subagent` 一样留在原生工具清单，由模型直接调用，不经 `execute`；桥接在本步准入时同样直连声明，不放进 SDK，也不进 `execute` 的嵌套工具集。【检测】网关对被识别的 `skill` 描述做指纹比对：DSH 自己的措辞被拒（`FreeUsageLimitError`），官方原文通过（`docs/evidence/skill-direct-gate-2026-11-25.json`），故线上 `skill` 恒发官方描述；输入参数仍用 DSH 的 `{name}`（网关同样接受），派发无需改写参数。执行与权限见 §5。
+**skill 声明**：官方客户端把 `skill` 注册为 `codemode:false`，和 `subagent` 一样留在原生工具清单，由模型直接调用，不经 `execute`；桥接在本步准入时同样直连声明，不放进 SDK，也不进 `execute` 的嵌套工具集。【检测】网关对被识别的 `skill` 描述做指纹比对：DSH 自己的措辞被拒（`FreeUsageLimitError`），官方原文通过（`docs/evidence/skill-direct-gate-2026-11-25.json`），故线上 `skill` 恒发官方描述；输入参数仍用 DSH 的 `{name}`（网关同样接受），派发无需改写参数。执行与权限见 §5。
 
 **Code Mode** 让线上工具列表保持精简：简单锚点不可调用；`execute` 和本步准入的 `subagent`、`skill` 可直接调用。其他已准入的工具用 DSH 的 SDK 渲染器写进系统提示，保留真实返回类型（如 `read` 返回 `{lines,totalLines}`）。`subagent` 用 DSH 提供的参数，桥接不冒充官方工具执行器。执行与权限见 §5。
 
@@ -123,7 +123,7 @@ https://opencode.ai/inference/...
 | `curvesList` | 去掉多余 `MLKEM768` 组；只留 `X25519MLKEM768:X25519:P-256:P-384`。 |
 | `sigalgsList` | `0x0807` 是 ed25519、`0x0603` 写作 `ECDSA+SHA512`，凑齐抓包 11 项。 |
 | 头大小写 | `Authorization`/`Content-Type`/`User-Agent`/`Connection`/`Accept`/`Host`/`Accept-Encoding`/`Content-Length` 按抓包大写。 |
-| 头位置 | `Host`/`Accept-Encoding`/`Content-Length` 显式提供，落在第 14–16 位。 |
+| 头位置 | `Host`/`Accept-Encoding`/`Content-Length` 显式提供，落在第 14-16 位。 |
 
 修正后 `ClientHello` 扩展零差异、1482 字节。请求**头**文本（动态值归一化后）除 `x-opencode-project` 外与抓包一致；这是头形态比对，不是整请求逐字节比对（两条记录全文 23,073 与 951 字节，正文不同）（`docs/evidence/clienthello-deep-2026-11-13.json`、`byte-exact-2026-11-13.json`）。持久 Transport 跨轮次复用连接；只 offer `http/1.1`，无 `h2`。
 
@@ -147,7 +147,7 @@ https://opencode.ai/inference/...
 | DSH | 线上 |
 |---|---|
 | `options.system` / `role:system` | 并入首条 `system`（§2.2） |
-| `role:developer` | 丢弃——工具变更已体现在 `options.tools` |
+| `role:developer` | 丢弃，因为工具变更已体现在 `options.tools` |
 | `role:tool` | `{role:tool, tool_call_id, content}`；空结果发 `''` |
 | `role:assistant` | `content` 文本用 `''` 拼接；仅「有工具调用且无文本」时为 `null`；`reasoning_content` 在存在思考或模型需要时发送 |
 | 用户内容 | 视觉路由按序保留 text/`image_url` |

@@ -9,6 +9,7 @@ Releases are published from `v*` tags, and the notes on the release page are tak
 ### Changed
 
 - **Documentation style optimization.** Load the matching humanizer skill before writing project documentation: `humanizer-zh` for Chinese and `humanizer` for English. Preserve facts, certainty, author voice, protected content, and bilingual sync; leave already-compliant or unnecessary changes untouched; do not rewrite `TASK` or historical task/review records; preserve existing uncommitted changes. The rule is recorded in both `AGENTS.md` and `docs/development.md`.
+- **Rounded corners on the README banners.** Both architecture images now have transparent rounded corners. They are still 1536×508, and their artwork is unchanged.
 
 ## [1.2.4] - 2026-11-29
 

@@ -11,7 +11,7 @@
 |---|---|---|---|---|---|
 | T-0001 | [工程基础与上下文交接](T-0001-engineering-foundation/TASK.md) | governance | `IN_REVIEW` | `NOT_MERGED` / `NOT_RELEASED` | 主开发 Agent |
 | T-0003 | [文档风格优化](T-0003-doc-style-optimization/TASK.md) | docs | `IN_PROGRESS` | `NOT_MERGED` / `NOT_RELEASED` | 主开发 Agent |
-| T-0004 | [README 横幅圆角化](T-0004-readme-banner-rounded-corners/TASK.md) | docs | `ACCEPTED` | `NOT_MERGED` / `NOT_RELEASED` | 主开发 Agent |
+| T-0004 | [README 横幅圆角化](T-0004-readme-banner-rounded-corners/TASK.md) | docs | `ACCEPTED` | `MERGED` / `RELEASED`（GitHub 源码树） | 主开发 Agent |
 
 ## 历史任务
 

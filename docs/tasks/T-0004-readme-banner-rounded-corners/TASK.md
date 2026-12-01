@@ -2,9 +2,9 @@
 
 - 日期：2026-12-01（Asia/Shanghai）。
 - 类型：docs / 静态资源。
-- 生命周期：`ACCEPTED`；用户于 2026-12-01 验收通过并要求提交、推送。实施和自检已完成。
-- 工作区：`D:\project\opencode-free-model-dsh`，`main`，HEAD `d6565894312b3b12c9808f2d2035b672470adf59`。工作区另有 T-0002、T-0003 等任务的未提交改动，本轮没有读取或修改它们的结论。
-- 授权：用户要求把 `dsh-opencode-bridge-updated-zh.webp` 和 `dsh-opencode-bridge-updated-en.webp` 改成圆角；会话策略为 workspace-write。用户验收通过后，授权提交并推送本轮改动。
+- 生命周期：`ACCEPTED`；用户于 2026-12-01 验收通过并要求提交、推送。集成 / 发布：`MERGED` / `RELEASED`（GitHub 源码树）。实施、自检、提交和推送均已完成。
+- 工作区：`D:\project\opencode-free-model-dsh`，`main`，开工时 HEAD `d6565894312b3b12c9808f2d2035b672470adf59`。工作区另有 T-0002、T-0003 等任务的未提交改动，本轮没有读取或修改它们的结论。
+- 授权：用户要求把 `dsh-opencode-bridge-updated-zh.webp` 和 `dsh-opencode-bridge-updated-en.webp` 改成圆角；会话策略为 workspace-write。用户验收通过后，授权提交并推送本轮改动；提交和推送在会话切换为完整访问（danger-full-access）后完成。
 
 ## 目标
 
@@ -19,6 +19,12 @@
 - 影响范围：只影响两张图在 README 与 npm 页面的圆角显示。文件名、引用 URL、1536×508 尺寸和画面 RGB 像素都不变；没有代码、配置、打包清单或运行时行为变化。
 - 同批记录：`CHANGELOG.md` / `CHANGELOG.us.md` 未发布条目各加一行，`docs/tasks/INDEX.md` 增加本任务索引行。
 - 既有未提交改动保持不变：`assets/npm-downloads.*`、`README*`、`TECHNICAL*`、`src/`、`tests/`，以及 T-0002 / T-0003 的任务记录都与本轮无关，没有修改。
+
+## 提交与发布
+
+- 提交 `c50270fdf9111de287003c0439b2898b1ebe92b7`（`docs: round the README banner corners`）：6 个文件，47 行新增、1 行删除，分别是两张横幅、`CHANGELOG.md` / `CHANGELOG.us.md` 各一行、`docs/tasks/INDEX.md` 一行和本任务记录。
+- 已推送 `origin/main`：`5e9081e..c50270f`。远端现在与本地 `main` 一致。
+- 推送 `main` 时一并发布了此前本地未推送的 `d656589`（T-0003 的文档提交）；该提交不属于本任务，本轮没有修改它的内容。
 
 ## 验证
 
@@ -38,6 +44,6 @@
 
 - 横幅顶部两角本身的颜色接近白色，在 GitHub 浅色主题下圆角不如深色主题或底部两角明显；这是原图配色，不是透明通道失效。圆角半径按源图 40 像素处理，如果视觉上想更大或更小，需要再调。
 - GitHub、npm 和 CDN 可能缓存旧图，刷新页面后若仍是直角，需要等缓存更新。
-- 工作区同时有其他任务的未提交改动，CHANGELOG 和 INDEX 里也有这些改动；本轮提交只包含自己的文件和行，其他改动仍留在工作区。其他分支或 worktree 不会自动获得本轮提交。
+- 工作区仍有其他任务的未提交改动（CHANGELOG、INDEX、`src/` 等）；本轮提交只包含自己的文件和行，其他改动留在工作区。其他分支或 worktree 不会自动获得本轮提交。
 - 本任务编号按当前工作区的索引顺序预留为 T-0004，集成前要再核对是否有并行任务占用同号。
 - 低风险静态资源改动未送独立审查；是否需要复核由负责人决定。

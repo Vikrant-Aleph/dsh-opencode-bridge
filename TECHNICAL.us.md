@@ -132,14 +132,18 @@ After these, the `ClientHello` has zero extension mismatches and is 1482 bytes. 
 
 ## 3. Model catalog
 
-[catalog.ts](src/catalog.ts) reads the official stable v1 catalog `https://models.opencode.ai/api.json`, taking `opencode`-provider models with zero cost and not `deprecated`. Official v2.3.0 reads the same service's v2 catalog with cache/bundled snapshot; same origin, the plugin has not migrated to v2.
+[catalog.ts](src/catalog.ts) reads the same V2 catalog as the official client: `https://models.opencode.ai/experimental/v2.0/api.json?type=chat,decision,image,video`. The bridge only discovers `opencode` chat models that accept text and support Chat Completions. Both text token prices must be explicitly zero; paid input or output tiers also exclude a model. The bridge excludes `deprecated` by default and keeps the `includeDeprecated` and `extraModels` settings.
 
 | Item | Value |
 |---|---|
-| Refresh | 5 min (official TTL); `modelRefreshIntervalMs:0` disables polling, keeps startup prefetch + on-demand cache |
-| Failure | keep last snapshot, retry after 60s; atomic commit, `onUpdated` only on real change |
+| Startup | Read the disk cache first, or use the bundled subset of the official snapshot. A stale list remains readable while it refreshes. `catalog-cache/v2.json` is stored beside the proxy settings file and contains neither inference credentials nor user model settings. |
+| Refresh | Five minutes by default. Automatic refreshes send `If-None-Match` when an ETag is known. A `304` renews the memory and disk cache without notifying the host. An explicit `refresh()` fetches unconditionally unless it joins a request already in progress. |
+| Failure | Transport errors, HTTP 408 and 5xx can trigger up to two retries in the same round, with exponential backoff starting at 200 ms plus jitter. The default 10-second deadline covers the entire round and response body. The egress pool still handles 429, and the catalog does not retry early when the server sends a valid `Retry-After`. If the round fails, the bridge keeps the last list; automatic refresh waits at least 60 seconds, or longer when the server sends a longer `Retry-After`. An explicit `refresh()` can still retry immediately, and the bridge does not fall back to V1. |
+| Lifecycle | `modelRefreshIntervalMs: 0` disables polling but still allows startup and on-demand refresh. The host is notified on the first list and when the list changes. |
 
-No more `/models` probe: on 2026-11-15 the catalog and live availability matched exactly, the probe added nothing and is a request shape the official client never sends. The catalog also carries `interleaved.field` (reasoning replay field, §2.2/§4) and `limit.output` (output limit).
+The catalog uses the pinned OpenCode 2.3.0 release CLI header `User-Agent: opencode/latest/2.3.0/cli`. The inference `userAgent` setting does not affect it.
+
+`api.chat-completions.base_url` is used for inference only; discovery never contacts that address in the background. Reasoning replay uses `api.chat-completions.compatibility.reasoning_field`, effort options come from `capabilities.reasoning.effort`, and the output limit comes from `limit.output`. **Discovery does not probe `/models` or send inference credentials.** As with the official client, a catalog entry is not a live availability guarantee. If the catalog still lists an unserved model, inference may return `Model is unavailable`; the bridge does not hide the entry or switch models on that error.
 
 ## 4. Messages and attachments
 
@@ -184,10 +188,10 @@ Upstream-change table:
 | `403 FreeTierError` | identity shape refused | check UA, session headers, ≥1 tool, `<env>` block (§2). |
 | `429 FreeUsageLimitError` | free-lane refusal or real quota | compare same egress/model/time; the error name cannot confirm IP quota. |
 | `400 MissingSessionID` | missing session header | session generation broken. |
-| endpoint `404`/`426` | route migration | re-read catalog `provider.api`. |
+| endpoint `404`/`426` | route migration | re-read `api.chat-completions.base_url` from the catalog. |
 | empty catalog | catalog request failed | check logs; last snapshot retained. |
 
-**Diagnostics**: failed requests append `request shape` and `tool schema shape` summaries sharing the `request` id; success summaries only at `debug`. Summaries carry metadata only (path, transport, bytes, roles/lengths, env-block count, image count, tool pairing, schema structure stats) — never bodies, arguments, results, images or secrets; caps 8 MiB/512 messages/128 tools/8192 nodes/depth 32, over-cap marked `capped`. `transport:configured` only means a dedicated transport was set, not TLS byte proof.
+**Diagnostics**: failed requests append `request shape` and `tool schema shape` summaries sharing the `request` id; success summaries only at `debug`. Summaries carry metadata only (path, transport, bytes, roles/lengths, env-block count, image count, tool pairing, schema structure stats), never bodies, arguments, results, images or secrets; caps 8 MiB/512 messages/128 tools/8192 nodes/depth 32, over-cap marked `capped`. `transport:configured` only means a dedicated transport was set, not TLS byte proof.
 
 **Log rotation**: the logger checks file size before writing. By default, it keeps up to five files including the active one, at up to 512 KiB each, dropping the oldest file first. A cleanup pass runs at startup and once an hour while the plugin is running. It removes records older than seven days by timestamp, preserving newer records in the same file. Oversized files keep only the newest complete lines that fit. If rotation or a disk write fails, the logger buffers failed records in memory rather than growing an oversized file.
 

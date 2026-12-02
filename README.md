@@ -18,9 +18,9 @@
 
 同时还支持：
 
-- **模型自动刷新** —— 读取 OpenCode 的模型目录（与官方客户端同源），每 5 分钟刷新；目录变化时自动增删模型，刷新失败则保留上一份可用列表。
-- **可选上下文精简** —— 只清除已确认成功完成轮次中的思考，默认关闭。
-- **可选出口轮换** —— 按顺序配置多个 HTTP(S) 或 SOCKS 代理，连接失败时自动尝试下一个可用出口。
+- **模型自动刷新**：启动时先读缓存，无可用缓存时使用随包快照。默认每 5 分钟刷新 OpenCode V2 目录，失败时保留上一份列表。发现模型时不探测推理网关，目录中列出的模型不保证此刻可用。
+- **可选上下文精简**：只清除已确认成功完成轮次中的思考，默认关闭。
+- **可选出口轮换**：按顺序配置多个 HTTP(S) 或 SOCKS 代理，连接失败时自动尝试下一个可用出口。
 
 > [!IMPORTANT]
 > **OpenCode 免费模型有出口 IP 限额。** 同一个公网 IP 使用过多时，后续请求可能被拒绝。共用一个公网 IP 的用户也可能相互影响。
@@ -35,7 +35,7 @@ npm 尚未提供此版本时，可从 [GitHub Releases](https://github.com/Vikra
 2. 输入：
 
    ```text
-   dsh-opencode-bridge@1.2.4
+   dsh-opencode-bridge@1.3.0
    ```
 
 3. **安装源**优先选官方 npm registry；镜像可能滞后。
@@ -44,13 +44,13 @@ npm 尚未提供此版本时，可从 [GitHub Releases](https://github.com/Vikra
 ### 命令行安装
 
 ```sh
-dsh plugin --profile desktop add dsh-opencode-bridge@1.2.4
+dsh plugin --profile desktop add dsh-opencode-bridge@1.3.0
 ```
 
 把 `desktop` 换成你的 profile。若终端里没有 `dsh`：
 
 ```sh
-npx @deepseek-ai/dsh plugin --profile desktop add dsh-opencode-bridge@1.2.4
+npx @deepseek-ai/dsh plugin --profile desktop add dsh-opencode-bridge@1.3.0
 ```
 
 然后在模型选择器里选 **OpenCode Bridge** 下的模型。若没有出现，重启该 DSH profile。
@@ -196,7 +196,7 @@ pnpm test
 
 ```sh
 pnpm pack
-dsh plugin --profile desktop add ./dsh-opencode-bridge-1.2.4.tgz
+dsh plugin --profile desktop add ./dsh-opencode-bridge-1.3.0.tgz
 ```
 
 </details>

@@ -1,16 +1,20 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, readFileSync, writeFileSync, realpathSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, readFileSync, writeFileSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { apply, Config } from '../lib/index.js'
 import { PluginLogger } from '../lib/logger.js'
 import { requestWaitScope } from '../lib/request-waits.js'
 
 const BASE = 'https://relay.invalid/v1'
+const CATALOG = 'https://models.opencode.ai/experimental/v2.0/api.json?type=chat,decision,image,video'
 const flush = async () => { for (let i = 0; i < 60; i++) await Promise.resolve() }
 const ids = models => models.map(model => model.id)
-const model = (id, extra = {}) => ({ id, name: id, cost: { input: 0, output: 0 }, ...extra })
+const model = (id, extra = {}) => ({
+  id, name: id, type: 'chat', cost: { text: { input: { price: 0 }, output: { price: 0 } } },
+  modalities: { input: ['text'], output: ['text'] }, api: { 'chat-completions': {} }, ...extra,
+})
 const response = body => ({ ok: true, status: 200, json: async () => body })
 const registry = models => ({ opencode: { models: Object.fromEntries(models.map(item => [item.id, item])) } })
 const deferred = () => {
@@ -19,7 +23,7 @@ const deferred = () => {
   return { promise, resolve }
 }
 
-function setup(t, overrides = {}, { replaceAvailable = true } = {}) {
+function setup(t, overrides = {}, { replaceAvailable = true, warmCache = true } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'dsh-catalog-lifecycle-'))
   // Both logger and proxy-store paths are isolated from the real DSH profile.
   t.after(() => rmSync(dir, { recursive: true, force: true }))
@@ -35,8 +39,8 @@ function setup(t, overrides = {}, { replaceAvailable = true } = {}) {
   let source = registry([model('alpha')])
   const fetches = []
   t.mock.method(globalThis, 'fetch', async (url, init = {}) => {
-    assert.equal(String(url), 'https://models.opencode.ai/api.json', `unexpected URL: ${url}`)
-    fetches.push({ signal: init.signal })
+    fetches.push({ url: String(url), signal: init.signal, headers: new Headers(init.headers) })
+    assert.equal(String(url), CATALOG, `unexpected URL: ${url}`)
     const value = source
     return typeof value === 'function' ? value() : response(value)
   })
@@ -82,6 +86,12 @@ function setup(t, overrides = {}, { replaceAvailable = true } = {}) {
     ...Config({}), baseUrl: BASE, providers: ['route-one', 'route-two'],
     logLevel: 'off', logDir: join(dir, 'logs'), proxyStorePath: join(dir, 'missing-proxies.json'),
     ...overrides,
+  }
+  const cacheFile = join(dirname(config.proxyStorePath), 'catalog-cache', 'v2.json')
+  if (warmCache) {
+    // Seed a stale snapshot matching the initial server response. Startup still revalidates it.
+    mkdirSync(dirname(cacheFile), { recursive: true })
+    writeFileSync(cacheFile, JSON.stringify({ version: 2, updatedAt: 0, registry: source.opencode.models }))
   }
   apply(ctx, config)
   const unload = async () => {
@@ -235,17 +245,19 @@ test('registered discovery and adapter listModels share the refreshed catalog wi
   await assert.rejects(discover({}, controller.signal), { name: 'AbortError' })
 })
 
-test('reverse effect unload aborts pending refresh and rejects discovery before late results can replace routes', async t => {
+test('reverse effect unload aborts pending refresh and blocks discovery and late results', async t => {
   const f = setup(t, { modelRefreshIntervalMs: 60_000 })
   await flush()
   const gate = f.hold()
   await f.tick(60_000)
   assert.equal(f.fetches.length, 2)
-  const discoveryResult = f.discoveries[0].callback({}).then(value => ({ value }), error => ({ error }))
+  assert.deepEqual(ids(await f.discoveries[0].callback({})), ['alpha'], 'stale snapshot remains readable while refreshing')
+  const pending = assert.rejects(f.catalog.refresh(), { name: 'AbortError' })
   await f.unload()
   assert.equal(f.disposedRegistrations, 1)
   assert.ok(f.fetches.slice(-1).every(call => call.signal?.aborted))
-  assert.equal((await discoveryResult).error?.name, 'AbortError')
+  await pending
+  await assert.rejects(f.discoveries[0].callback({}), { name: 'AbortError' })
   assert.equal(f.timers.size, 0)
   gate.resolve([model('late')])
   await flush()
@@ -282,4 +294,41 @@ test('old registration handles without replace warn only once while discovery an
   assert.equal(f.disposedRegistrations, 0)
   assert.equal(f.replacements.length, 0)
   assert.equal(f.warnings.filter(([scope, message]) => scope === 'catalog' && message.includes('page reload')).length, 1)
+})
+
+test('discovery refresh contacts only V2, never the configured relay or a model API', async t => {
+  const f = setup(t, { modelRefreshIntervalMs: 60_000, apiKey: 'fixture-inference-key' })
+  await flush()
+  f.good([model('alpha'), model('tidepool-alpha-free', {
+    api: { 'chat-completions': { base_url: 'https://model-api.invalid/v1' } },
+  })])
+  await f.tick(60_000)
+  assert.deepEqual(ids(await f.adapter.listModels('route-one')), ['alpha', 'tidepool-alpha-free'])
+  assert.deepEqual(ids(await f.discoveries[0].callback({})), ['alpha', 'tidepool-alpha-free'])
+  assert.deepEqual(f.fetches.map(call => call.url), [CATALOG, CATALOG])
+  assert.ok(f.fetches.every(({ headers }) => !headers.has('authorization') && !headers.has('x-opencode-project')))
+  assert.equal(f.replacements.length, 2, 'a catalog change still reaches the host')
+  f.good([model('alpha')])
+  await f.tick(60_000)
+  assert.deepEqual(ids(await f.discoveries[0].callback({})), ['alpha'])
+  assert.deepEqual(f.fetches.map(call => call.url), [CATALOG, CATALOG, CATALOG])
+})
+
+test('cold plugin startup offers its bundled models while making a credential-free V2 request', async t => {
+  const f = setup(t, { userAgent: 'custom-inference-agent', apiKey: 'synthetic-inference-key' }, { warmCache: false })
+  const initial = await f.discoveries[0].callback({})
+  assert.ok(ids(initial).includes('big-pickle'))
+  assert.ok(!ids(initial).includes('alpha'))
+  await flush()
+  assert.deepEqual(ids(await f.discoveries[0].callback({})), ['alpha'])
+  assert.equal(f.fetches.length, 1)
+  const { url, headers } = f.fetches[0]
+  assert.equal(url, CATALOG)
+  assert.equal(headers.get('user-agent'), 'opencode/latest/2.3.0/cli')
+  assert.equal(headers.has('authorization'), false)
+  assert.equal(headers.has('x-opencode-project'), false)
+  assert.equal(f.replacements.length, 2, 'the fallback and the changed remote snapshot publish separately')
+  const saved = JSON.parse(readFileSync(join(dirname(f.config.proxyStorePath), 'catalog-cache', 'v2.json'), 'utf8'))
+  assert.deepEqual(Object.keys(saved.registry), ['alpha'])
+  assert.ok(!JSON.stringify(saved).includes('synthetic-inference-key'))
 })

@@ -18,9 +18,9 @@ It reproduces the official client's request headers, the request shape the gatew
 
 Also included:
 
-- **Automatic model refresh** — reads the OpenCode model catalog, the same source the official client uses, every five minutes, adding and removing models as it changes and keeping the last good list when a refresh fails.
-- **Optional context trimming** — clears reasoning only from confirmed completed turns, off by default.
-- **Optional egress rotation** — several HTTP(S) or SOCKS proxies in order, trying the next available entry when a connection fails.
+- **Automatic model refresh.** Startup reads the cache or uses the bundled snapshot if no usable cache exists. The bridge refreshes the OpenCode V2 catalog every five minutes by default and keeps the last good list if a refresh fails. Discovery does not probe the inference gateway. A listed model may still be unavailable when you call it.
+- **Optional context trimming.** Clears reasoning only from confirmed completed turns, off by default.
+- **Optional egress rotation.** Uses several HTTP(S) or SOCKS proxies in order, trying the next available entry when a connection fails.
 
 > [!IMPORTANT]
 > **OpenCode applies usage limits to free models by public IP.** Heavy use from the same IP can cause later requests to be refused, including requests from other users sharing that IP.
@@ -35,7 +35,7 @@ If this version is not yet on npm, download the `.tgz` from [GitHub Releases](ht
 2. Enter:
 
    ```text
-   dsh-opencode-bridge@1.2.4
+   dsh-opencode-bridge@1.3.0
    ```
 
 3. Prefer the official npm registry under **Installation source**; mirrors may lag.
@@ -44,13 +44,13 @@ If this version is not yet on npm, download the `.tgz` from [GitHub Releases](ht
 ### From the command line
 
 ```sh
-dsh plugin --profile desktop add dsh-opencode-bridge@1.2.4
+dsh plugin --profile desktop add dsh-opencode-bridge@1.3.0
 ```
 
 Replace `desktop` with your profile. If `dsh` is not on your `PATH`:
 
 ```sh
-npx @deepseek-ai/dsh plugin --profile desktop add dsh-opencode-bridge@1.2.4
+npx @deepseek-ai/dsh plugin --profile desktop add dsh-opencode-bridge@1.3.0
 ```
 
 Then pick a model under **OpenCode Bridge** in the model picker. If none appears, restart that DSH profile.
@@ -196,7 +196,7 @@ Build output is not committed. To install a local build:
 
 ```sh
 pnpm pack
-dsh plugin --profile desktop add ./dsh-opencode-bridge-1.2.4.tgz
+dsh plugin --profile desktop add ./dsh-opencode-bridge-1.3.0.tgz
 ```
 
 </details>

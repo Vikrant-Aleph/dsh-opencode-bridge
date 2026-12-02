@@ -131,14 +131,18 @@ https://opencode.ai/inference/...
 
 ## 3. 模型目录
 
-[catalog.ts](src/catalog.ts) 读官方稳定版 v1 目录 `https://models.opencode.ai/api.json`，取 `opencode`提供者下成本为 0、非 `deprecated` 的模型。官方 v2.3.0 读同服务的 v2 目录并带缓存/内置快照；两者同源，插件尚未迁移 v2。
+[catalog.ts](src/catalog.ts) 与官方客户端读同一个 V2 目录：`https://models.opencode.ai/experimental/v2.0/api.json?type=chat,decision,image,video`。插件只发现 `opencode` 下支持文本输入和 Chat Completions 的聊天模型：文本输入、输出 token 价格须明确为 0，有付费输入或输出阶梯的模型也不纳入。默认排除 `deprecated`；保留 `includeDeprecated` 和显式 `extraModels` 设置。
 
 | 项 | 值 |
 |---|---|
-| 刷新 | 5 分钟（官方 TTL）；`modelRefreshIntervalMs:0` 关轮询，保留启动预取与按需缓存 |
-| 失败 | 保留上一份快照，60s 重试；快照原子提交，`onUpdated` 仅内容变化时触发 |
+| 启动 | 先读磁盘缓存，无可用缓存时用随包的官方快照子集。过期列表可继续使用，后台刷新不会阻塞选择器。缓存位于代理配置文件同级的 `catalog-cache/v2.json`，不保存推理凭据或用户模型设置。 |
+| 刷新 | 默认 5 分钟。自动刷新发送已有的 `If-None-Match`；`304` 更新内存和磁盘的缓存时间，不通知宿主。显式 `refresh()` 不带条件头，已有请求时合并。 |
+| 失败 | 传输错误、HTTP 408 和 5xx 同轮最多额外重试两次，从 200 毫秒起指数退避并加抖动；整轮（含响应体）默认 10 秒。保留代理池的 429 处理，不提前重试带有效 `Retry-After` 的响应。整轮失败后保留上次列表，自动刷新至少等待 60 秒；服务器给出更长的 `Retry-After` 时按该时长等待。显式 `refresh()` 仍可立即重试。不回退到 V1。 |
+| 生命周期 | `modelRefreshIntervalMs: 0` 停止轮询，保留启动和按需刷新；宿主只在首次设置列表或列表内容变化时收到通知。 |
 
-不再探测 `/models`：2026-11-15 实测目录与实时可用集完全一致，探测无增量信息，且是官方从不发的请求形态。目录还携带 `interleaved.field`（reasoning 回放字段，§2.2/§4）与 `limit.output`（输出上限）。
+目录使用按 OpenCode 2.3.0 发布版 CLI 格式固定的 `User-Agent: opencode/latest/2.3.0/cli`。目录头不受推理 `userAgent` 配置影响。
+
+`api.chat-completions.base_url` 只用于推理路由，目录不会触发对该地址的后台请求；回放字段来自 `api.chat-completions.compatibility.reasoning_field`，可选推理强度来自 `capabilities.reasoning.effort`，输出上限来自 `limit.output`。**发现不探测 `/models`，也不发送推理凭据。** 与官方客户端一样，目录条目不代表模型实时可用；目录仍列出已停止服务的模型时，调用可能收到上游 `Model is unavailable`，这次错误不会自动隐藏模型或切换模型。
 
 ## 4. 消息与附件
 
@@ -183,7 +187,7 @@ https://opencode.ai/inference/...
 | `403 FreeTierError` | 身份形态被拒 | 查 UA、会话头、至少一个工具、`<env>` 块（§2）。 |
 | `429 FreeUsageLimitError` | 免费通道拒绝或真实配额 | 同出口/同模型/相近时间对照；错误名不能确认 IP 配额。 |
 | `400 MissingSessionID` | 缺会话头 | 会话生成失效。 |
-| 端点 `404`/`426` | 路由迁移 | 重读目录 `provider.api`。 |
+| 端点 `404`/`426` | 路由迁移 | 重读目录的 `api.chat-completions.base_url`。 |
 | 目录为空 | 目录请求失败 | 查日志；上一份快照仍保留。 |
 
 **诊断**：失败请求默认追加 `request shape` 与 `tool schema shape` 摘要，共享 `request` 标识；成功摘要仅`debug` 级记录。摘要只含元数据（路径、传输、字节数、角色/长度、环境块数、图片数、工具配对计数、schema结构统计），不写正文、参数、结果、图片、密钥；上限 8 MiB/512 消息/128 工具/8192 节点/深度 32，超限标`capped`。`transport:configured` 仅表示设置了专用传输，不单独证明 TLS 字节一致。

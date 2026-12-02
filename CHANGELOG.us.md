@@ -6,8 +6,11 @@ Releases are published from `v*` tags, and the notes on the release page are tak
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-02
+
 ### Changed
 
+- **Model discovery now uses the official OpenCode V2 catalog.** The bridge reads V2 chat routes, prices, capabilities and status. Startup uses the disk cache or bundled snapshot. Catalog refreshes use ETags and the OpenCode 2.3.0 CLI `User-Agent`, with up to two retries for transient failures in a round, and honors server-requested retry waits. Discovery does not probe the inference gateway.
 - **Documentation style optimization.** Load the matching humanizer skill before writing project documentation: `humanizer-zh` for Chinese and `humanizer` for English. Preserve facts, certainty, author voice, protected content, and bilingual sync; leave already-compliant or unnecessary changes untouched; do not rewrite `TASK` or historical task/review records; preserve existing uncommitted changes. The rule is recorded in both `AGENTS.md` and `docs/development.md`.
 - **Rounded corners on the README banners.** Both architecture images now have transparent rounded corners. They are still 1536×508, and their artwork is unchanged.
 

@@ -226,11 +226,12 @@ export function apply(ctx: Context, config: Config): void {
   const providers = config.providers.length ? [...config.providers] : ['opencode-bridge']
   let refreshNotificationUnavailable = false
   const transportHolder: { current?: typeof fetch & { close?: () => Promise<void> } } = {}
-  // One source, as the official client: the OpenCode catalog, no gateway listing probe.
+  // Discovery reads the OpenCode v2 catalog only. Model routes are used for inference, not polling.
   const catalog = new FreeModelCatalog(
     {
       includeDeprecated: config.includeDeprecated, extraModels: config.extraModels, pool, dispatcherFor,
       refreshIntervalMs: config.modelRefreshIntervalMs,
+      cachePath: path.join(path.dirname(proxyStorePath), 'catalog-cache', 'v2.json'),
       onUpdated: () => {
         if (typeof registration?.replace === 'function') {
           // Public atomic route replacement announces a genuine registration

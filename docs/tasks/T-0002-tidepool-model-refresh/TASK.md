@@ -2,7 +2,7 @@
 
 - 日期：2026-12-01（Asia/Shanghai）。
 - 类型：缺陷调查 / 模型目录迁移。
-- 生命周期：**DONE**（原地归档）。[REVIEW-005](REVIEW-005.md) 通过，用户于 2026-12-02 确认验收，见 [REPORT-001](REPORT-001.md)。集成 / 发布：`NOT_MERGED` / `NOT_RELEASED`，待 v1.3.0 发布验证后更新。
+- 生命周期：**DONE**（原地归档）。[REVIEW-005](REVIEW-005.md) 通过，用户于 2026-12-02 确认验收，见 [REPORT-001](REPORT-001.md)。集成 / 发布：`MERGED` / `RELEASED`（GitHub `v1.3.0`；npm 由用户手动发布）。
 - 基准：`main` / `D:\project\opencode-free-model-dsh`，HEAD `3b374889d02b0459527ec5c100460fb28bc93d1c`；仓库包版本 `1.2.4`。取证轮 profile 安装版本为 `1.2.3`，本轮未检查或变更运行环境；候选叠在含 T-0003/T-0004 文档提交的工作区上。
 - 最新授权：用户先要求“迁移到V2，行为保持和官方客户端一致，不做可用性探测”，后明确批准“补齐：缓存、单轮重试和 User-Agent，尽量和官方完全对齐”，并要求逐项核实审查发现、修复真实缺陷；仍不调用真实网关、不安装、不提交、不发布。
 - 有效规格：[SPEC-002](SPEC-002.md) / [PLAN-002](PLAN-002.md) 的 V2 边界，以及用户为 R-007 批准的 [SPEC-003](SPEC-003.md) / [PLAN-003](PLAN-003.md)。[SPEC-001](SPEC-001.md)、[PLAN-001](PLAN-001.md) 和探测候选材料仅供历史追溯。
@@ -79,4 +79,7 @@
 
 ## 归档与发布
 
-[REVIEW-005](REVIEW-005.md) 已复验 R-011、R-014，并确认可结束审查循环。正式验收和回退边界见 [REPORT-001](REPORT-001.md)。发布记录待核验 GitHub 资产后补齐；npm 由用户手动发布。
+[REVIEW-005](REVIEW-005.md) 已复验 R-011、R-014，并确认可结束审查循环。正式验收和回退边界见 [REPORT-001](REPORT-001.md)。
+- [发布提交](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/commit/4a932192c643a6c190787d9f5b2f98e1956ac369) 已进入 `main`，标签 `v1.3.0` 指向同一提交。[普通检查](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/actions/runs/46839317776)与[标签发布](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/actions/runs/46839317714)均成功。
+- [GitHub Release v1.3.0](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/releases/tag/v1.3.0) 于 2026-12-02 16:14:02 +08:00 发布。重新下载的包通过 80 文件归档校验及 `SHA256SUMS` 核验，SHA-256 为 `6d1a59d06365e9b3202706d5e32279f7a70d75bc612528f066197d37d0492eaa`。发版前，隔离副本的类型检查、构建、离线测试（含真实打包夹具）及本地包校验均通过；本地 npm 打包与 GitHub pnpm 打包分别校验。
+- 未执行 npm 发布或 DSH 安装。

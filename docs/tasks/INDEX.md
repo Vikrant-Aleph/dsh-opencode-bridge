@@ -17,6 +17,6 @@
 
 | ID | 任务 | 类型 | 生命周期 | 集成 / 发布 | 负责角色 |
 |---|---|---|---|---|---|
-| T-0002 | [Tidepool Alpha Free 模型不可用与模型刷新排查](T-0002-tidepool-model-refresh/TASK.md) | investigation | `DONE` | `NOT_MERGED` / `NOT_RELEASED` | 主开发 Agent |
+| T-0002 | [Tidepool Alpha Free 模型不可用与模型刷新排查](T-0002-tidepool-model-refresh/TASK.md) | investigation | `DONE` | `MERGED` / `RELEASED`（GitHub `v1.3.0`） | 主开发 Agent |
 
 既有独立审计保留原处，不自动转为已验收任务。

@@ -193,8 +193,7 @@ function orderHeaders(url: string, body: string | undefined, init?: RequestInit,
  * three sequential requests share one socket with a persistent transport and
  * three sockets without it.
  *
- * A pooled connection is only returned to the pool once its response body has
- * been fully read, which the streaming caller does by consuming the body.
+ * The streaming caller consumes or cancels the body to release the response.
  *
  * Throws when the module is unavailable so callers can fall back.
  */
@@ -218,6 +217,9 @@ export async function createBunFetch(options: BunTransportOptions): Promise<type
 
   const bunFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+    const signal = init?.signal ?? (input instanceof Request ? input.signal : undefined)
+    const redirect = init?.redirect ?? (input instanceof Request ? input.redirect : undefined)
+    signal?.throwIfAborted()
     const body = typeof init?.body === 'string' ? init.body : undefined
     // The pool selects an egress per attempt and hands the URL alongside undici's
     // `dispatcher`, which this transport cannot use. Honour the URL so proxy
@@ -231,10 +233,19 @@ export async function createBunFetch(options: BunTransportOptions): Promise<type
       // Never let browser emulation add headers the official client does not send.
       disableDefaultHeaders: true,
       timeout: options.timeoutMs,
+      ...(signal ? { signal } : {}),
+      ...(redirect ? { redirect } : {}),
       ...(proxy ? { proxy } : {}),
       ...(transport ? { transport } : { browser: 'chrome_149', emulation: BUN_TLS_EMULATION }),
-      // AbortSignal is not part of wreq's API; the caller's deadline covers it.
+    }).catch(error => {
+      // wreq wraps timeout abort reasons as AbortError; retain the caller's reason.
+      signal?.throwIfAborted()
+      throw error
     })
+    if (signal?.aborted) {
+      void response.body?.cancel(signal.reason).catch(() => {})
+      signal.throwIfAborted()
+    }
     return response as unknown as Response
   }) as typeof fetch & { close?: () => Promise<void> }
 

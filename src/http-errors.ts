@@ -1,5 +1,6 @@
 import { LlmError, type BuiltinLlmFailureCode } from '@deepseek-ai/dsh-llm'
 import { retryAfterMs } from './retry-after.js'
+import { openResponseBody } from './response-body.js'
 
 export interface HttpDiagnostics {
   status: number
@@ -62,18 +63,39 @@ function reason(message: string | undefined, type: string | undefined): string {
   return 'upstream_http_error'
 }
 
+async function readJson(response: Response, signal?: AbortSignal): Promise<unknown> {
+  if (!signal) return response.json()
+  signal.throwIfAborted()
+  const body = response.body
+  if (!body) return response.json()
+  const reader = openResponseBody(body, signal)
+  const decoder = new TextDecoder()
+  let text = ''
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) return JSON.parse(text + decoder.decode()) as unknown
+      text += decoder.decode(value, { stream: true })
+    }
+  } finally {
+    reader.release()
+  }
+}
+
 export async function httpError(
   response: Response,
-  options: { minimumRetryAfterMs?: number; now?: number } = {},
+  options: { minimumRetryAfterMs?: number; now?: number; signal?: AbortSignal } = {},
 ): Promise<UpstreamHttpError> {
   let rawMessage: string | undefined
   let type: string | undefined
   try {
-    const body: unknown = await response.json()
+    const body = await readJson(response, options.signal)
+    options.signal?.throwIfAborted()
     const error = record(record(body)?.error)
     if (typeof error?.message === 'string') rawMessage = error.message
     type = upstreamType(error?.type)
   } catch {
+    options.signal?.throwIfAborted()
     // Bad/non-JSON bodies must not hide the observed HTTP status.
   }
   const message = rawMessage?.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, '').slice(0, 1000).trim()

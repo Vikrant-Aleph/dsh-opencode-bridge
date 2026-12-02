@@ -1,0 +1,55 @@
+{
+  "at": "2026-11-25T13:42:44.433Z",
+  "model": "deepseek-v4.1-flash-free",
+  "results": [
+    {
+      "label": "D shape",
+      "finish": "stop",
+      "text": "PROBE_D_OK",
+      "calls": []
+    },
+    {
+      "label": "E skill-call",
+      "finish": "tool-calls",
+      "text": "",
+      "calls": [
+        {
+          "name": "skill",
+          "arguments": "{\"name\":\"office\"}"
+        }
+      ]
+    }
+  ],
+  "wire": [
+    {
+      "request": "msg_212f1ac6e002xZROJiJVfpzlkM",
+      "bytes": 4215,
+      "tools": [
+        "read",
+        "write",
+        "edit",
+        "glob",
+        "grep",
+        "websearch",
+        "execute",
+        "subagent",
+        "skill"
+      ]
+    },
+    {
+      "request": "msg_212f1b78e002VSnGSUJV82Zoyx",
+      "bytes": 4226,
+      "tools": [
+        "read",
+        "write",
+        "edit",
+        "glob",
+        "grep",
+        "websearch",
+        "execute",
+        "subagent",
+        "skill"
+      ]
+    }
+  ]
+}

@@ -6,6 +6,15 @@ Releases are published from `v*` tags, and the notes on the release page are tak
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-03
+
+### Fixed
+
+- The bridge uses complete SSE events to determine how an OpenCode response ended. DSH may retry a missing or unknown finish reason or an explicit network error within the existing budget, even after output starts. Tool batches with conflicting finishes or missing call identities are not dispatched. Custom relays can still end non-tool replies with `[DONE]` alone.
+- Cancelling inference no longer waits for headers, SSE, or the HTTP error body to finish, and the `wreq-js` upgrade to 3.3.0 closes the underlying connection after cancellation once headers have arrived.
+- Official routes recognize more usage fields and report cached reads, cached writes, and uncached input without double-counting cache or reasoning tokens.
+- The native transport honors explicit redirect options. Its default behavior is unchanged.
+
 ## [1.3.0] - 2026-12-02
 
 ### Changed

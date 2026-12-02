@@ -59,7 +59,7 @@ async function normalContract(adapter, advance, extra = {}) {
 
 test('adapter supplies exact bounded normal policy and excludes replay-prone errors', t => {
   const { adapter } = fixture(t)
-  assert.deepEqual(adapter.providerRetryPolicy(input.provider), { mode: 'normal', maxRetries: 2, retryableCodes: ['RATE_LIMIT', 'EGRESS_COOLING'], initialDelayMs: 2000, maxDelayMs: 900000, jitterRatio: .2 })
+  assert.deepEqual(adapter.providerRetryPolicy(input.provider), { mode: 'normal', maxRetries: 2, retryableCodes: ['RATE_LIMIT', 'EGRESS_COOLING', 'STREAM_CLOSED'], initialDelayMs: 2000, maxDelayMs: 900000, jitterRatio: .2 })
   for (const code of ['TIMEOUT', 'TRANSPORT', 'PARTIAL_STREAM_ERROR', 'PROVIDER_STREAM_ERROR', 'STREAM_FAILED', 'TOOL_BRIDGE_REJECTED', 'TOOL_BRIDGE_INCOMPLETE', 'ABORTED']) assert.equal(adapter.providerRetryPolicy(input.provider).retryableCodes.includes(code), false)
 })
 test('normal contract simulation stops after two retries, without plugin timers', async t => {
@@ -68,6 +68,79 @@ test('normal contract simulation stops after two retries, without plugin timers'
   const out = await normalContract(f.adapter, f.advance)
   assert.equal(sent, 3); assert.equal(out.calls, 3); assert.deepEqual(out.delays, [2000, 4000])
 })
+for (const [label, body, count, kind] of [
+  ['empty official stream', 'data: [DONE]\n\n', 2, 'stop'],
+  ['partial official stream', 'data: {"choices":[{"delta":{"reasoning_content":"partial"}}]}\n\ndata: [DONE]\n\n', 2, 'stop'],
+  ['official network_error', 'data: {"choices":[{"delta":{"content":"partial"}}]}\n\ndata: {"choices":[{"finish_reason":"network_error"}]}\n\n', 2, 'stop'],
+  ['official content_filter', 'data: {"choices":[{"delta":{"content":"partial"}}]}\n\ndata: {"choices":[{"finish_reason":"content_filter"}]}\n\n', 1, 'error'],
+  ['official non-string finish_reason', 'data: {"choices":[{"finish_reason":7}]}\n\ndata: [DONE]\n\n', 1, 'error'],
+  ['incomplete official tools', 'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"fixture"}]}}]}\n\ndata: [DONE]\n\n', 1, 'error'],
+  ['unfinished legacy tools', 'data: {"choices":[{"delta":{"function_call":{"name":"read","arguments":"{}"}}}]}\n\n', 1, 'error'],
+  ['valid official finish with conflicting late reason', 'data: {"choices":[{"finish_reason":"stop"}]}\n\ndata: {"choices":[{"finish_reason":"fixture"}]}\n\n', 1, 'error'],
+]) {
+  test(`normal contract ${label} uses ${count} request(s)`, async t => {
+    const f = fixture(t, { recipe: { ...recipe, baseUrl: 'https://opencode.ai/inference/openai/v1' } })
+    let posts = 0
+    t.mock.method(globalThis, 'fetch', async () => ++posts === 1 ? new Response(body) : ok())
+    const out = await normalContract(f.adapter, f.advance)
+    assert.equal(out.reason.kind, kind)
+    assert.equal(posts, count)
+    assert.deepEqual(out.delays, count === 2 ? [2000] : [])
+  })
+}
+test('a transport throwing STREAM_CLOSED does not claim an official incomplete reply', async t => {
+  const f = fixture(t)
+  t.mock.method(globalThis, 'fetch', async () => { throw new LlmError('fixture transport', 'STREAM_CLOSED') })
+  const out = await normalContract(f.adapter, f.advance)
+  assert.equal(out.calls, 1)
+  assert.equal(out.reason.failure.code, 'PROVIDER_STREAM_ERROR')
+})
+
+test('cancel after partial official output does not become an eligible stream retry', async t => {
+  const f = fixture(t, { recipe: { ...recipe, baseUrl: 'https://opencode.ai/inference/openai/v1' } })
+  const controller = new AbortController()
+  t.mock.method(globalThis, 'fetch', async () => new Response('data: {"choices":[{"delta":{"reasoning_content":"partial"}}]}\n\n'))
+  const chunks = []
+  for await (const chunk of f.adapter.stream({ ...input, signal: controller.signal })) {
+    chunks.push(chunk)
+    if (chunk.type === 'reasoning-delta') controller.abort()
+  }
+  const reason = terminal(chunks)
+  assert.equal(reason.kind, 'aborted')
+  assert.equal(reason.failure.code, 'ABORTED')
+  assert.equal(f.adapter.providerRetryPolicy(input.provider).retryableCodes.includes(reason.failure.code), false)
+})
+
+test('a recovered official attempt keeps confirmed tool history without replaying failed output', async t => {
+  const f = fixture(t, { recipe: { ...recipe, baseUrl: 'https://opencode.ai/inference/openai/v1' } })
+  const requests = []
+  t.mock.method(globalThis, 'fetch', async (_url, init) => {
+    requests.push(JSON.parse(init.body).messages)
+    return requests.length === 1
+      ? new Response('data: {"choices":[{"delta":{"content":"discarded fragment"}}]}\n\n')
+      : ok()
+  })
+  const out = await normalContract(f.adapter, f.advance, { messages: [
+    { role: 'assistant', content: [{ type: 'tool-call', id: 'fixture-call', name: 'read', arguments: '{}' }] },
+    { role: 'tool', toolCallId: 'fixture-call', name: 'read', content: [{ type: 'text', text: 'confirmed result' }] },
+  ] })
+  assert.equal(out.reason.kind, 'stop')
+  assert.equal(requests.length, 2)
+  for (const request of requests) {
+    assert.deepEqual(request.filter(m => m.role === 'tool').map(m => [m.tool_call_id, m.content]), [['fixture-call', 'confirmed result']])
+    assert.doesNotMatch(JSON.stringify(request), /discarded fragment/)
+  }
+})
+
+test('normal contract caps official partial stream recovery at two retries', async t => {
+  const f = fixture(t, { recipe: { ...recipe, baseUrl: 'https://opencode.ai/inference/openai/v1' } })
+  t.mock.method(globalThis, 'fetch', async () => new Response('data: {"choices":[{"delta":{"content":"partial"}}]}\n\n'))
+  const out = await normalContract(f.adapter, f.advance)
+  assert.equal(out.reason.failure.code, 'STREAM_CLOSED')
+  assert.equal(out.calls, 3)
+  assert.deepEqual(out.delays, [2000, 4000])
+})
+
 test('normal contract simulation uses server wait verbatim, not jitter', async t => {
   const f = fixture(t); let sent = 0
   t.mock.method(globalThis, 'fetch', async () => ++sent === 1 ? rejected('RateLimitError', 'Too many requests', { 'retry-after-ms': '60000' }) : ok())

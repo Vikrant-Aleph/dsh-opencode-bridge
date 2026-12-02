@@ -35,7 +35,7 @@ If this version is not yet on npm, download the `.tgz` from [GitHub Releases](ht
 2. Enter:
 
    ```text
-   dsh-opencode-bridge@1.3.0
+   dsh-opencode-bridge@1.3.1
    ```
 
 3. Prefer the official npm registry under **Installation source**; mirrors may lag.
@@ -44,13 +44,13 @@ If this version is not yet on npm, download the `.tgz` from [GitHub Releases](ht
 ### From the command line
 
 ```sh
-dsh plugin --profile desktop add dsh-opencode-bridge@1.3.0
+dsh plugin --profile desktop add dsh-opencode-bridge@1.3.1
 ```
 
 Replace `desktop` with your profile. If `dsh` is not on your `PATH`:
 
 ```sh
-npx @deepseek-ai/dsh plugin --profile desktop add dsh-opencode-bridge@1.3.0
+npx @deepseek-ai/dsh plugin --profile desktop add dsh-opencode-bridge@1.3.1
 ```
 
 Then pick a model under **OpenCode Bridge** in the model picker. If none appears, restart that DSH profile.
@@ -153,7 +153,7 @@ Without configuration the plugin connects directly.
 
 Entries are tried in list order; connection failures cool an entry temporarily. **Clear cooldowns** immediately clears live egress waits and legacy cooldown records, without restarting.
 
-A `FreeUsageLimitError` ends the current run without automatic retries, egress rotation or a saved model cooldown. Sending another message makes a new upstream request. DSH makes at most two automatic retries for transient throttling, accepting retry delays of at most 15 minutes. Replies that have already started producing output are never replayed.
+A `FreeUsageLimitError` ends the current run without automatic retries, egress rotation or a saved model cooldown. Sending another message makes a new upstream request. DSH makes at most two automatic retries for transient throttling and certain OpenCode stream interruptions, accepting server-requested delays of at most 15 minutes. If an eligible stream fails after output starts, chat shows the new attempt in the same place and the session log keeps the failed fragments. Unconfirmed tool batches are not dispatched.
 
 **HTTP(S), SOCKS4/4a and SOCKS5/5h** are supported.
 
@@ -196,7 +196,7 @@ Build output is not committed. To install a local build:
 
 ```sh
 pnpm pack
-dsh plugin --profile desktop add ./dsh-opencode-bridge-1.3.0.tgz
+dsh plugin --profile desktop add ./dsh-opencode-bridge-1.3.1.tgz
 ```
 
 </details>

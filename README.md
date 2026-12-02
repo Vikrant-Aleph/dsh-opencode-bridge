@@ -35,7 +35,7 @@ npm 尚未提供此版本时，可从 [GitHub Releases](https://github.com/Vikra
 2. 输入：
 
    ```text
-   dsh-opencode-bridge@1.3.0
+   dsh-opencode-bridge@1.3.1
    ```
 
 3. **安装源**优先选官方 npm registry；镜像可能滞后。
@@ -44,13 +44,13 @@ npm 尚未提供此版本时，可从 [GitHub Releases](https://github.com/Vikra
 ### 命令行安装
 
 ```sh
-dsh plugin --profile desktop add dsh-opencode-bridge@1.3.0
+dsh plugin --profile desktop add dsh-opencode-bridge@1.3.1
 ```
 
 把 `desktop` 换成你的 profile。若终端里没有 `dsh`：
 
 ```sh
-npx @deepseek-ai/dsh plugin --profile desktop add dsh-opencode-bridge@1.3.0
+npx @deepseek-ai/dsh plugin --profile desktop add dsh-opencode-bridge@1.3.1
 ```
 
 然后在模型选择器里选 **OpenCode Bridge** 下的模型。若没有出现，重启该 DSH profile。
@@ -153,7 +153,7 @@ Node 无法表达官方握手。OpenSSL 自行排列扩展顺序，也不提供�
 
 条目按列表顺序尝试，连接失败会让该条目短暂冷却。点击 **清除冷却** 会立即清空当前出口池的等待和旧版冷却记录，无需重启。
 
-`FreeUsageLimitError` 会结束本轮，不自动重试、不自动换出口，也不保存按模型冷却；再次发送会重新请求上游。普通临时限流由 DSH 最多自动重试两次，重试等待最多接受 15 分钟。已经开始输出的回复不会自动重放。
+`FreeUsageLimitError` 会结束本轮，不自动重试、不自动换出口，也不保存按模型冷却；再次发送会重新请求上游。普通临时限流和部分官方流中断由 DSH 最多自动重试两次，服务端指定的重试等待最多接受 15 分钟。已开始输出时，若是可重试的流中断，聊天会在原位置显示新尝试；失败片段保留在会话日志里。未确认的工具批次不会派发。
 
 支持 **HTTP(S)、SOCKS4/4a、SOCKS5/5h**。
 
@@ -196,7 +196,7 @@ pnpm test
 
 ```sh
 pnpm pack
-dsh plugin --profile desktop add ./dsh-opencode-bridge-1.3.0.tgz
+dsh plugin --profile desktop add ./dsh-opencode-bridge-1.3.1.tgz
 ```
 
 </details>

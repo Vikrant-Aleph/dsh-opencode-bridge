@@ -29,6 +29,7 @@ import type { HeaderRecipe } from './opencode-protocol.js'
 import { noopLogger, type LoggerLike } from './logger.js'
 import { fetchWithPool, EgressCoolingError, retryAfterMs, type ProxyPool } from './proxy-pool.js'
 import { httpError, UpstreamHttpError, MAX_PROVIDER_RETRY_AFTER_MS } from './http-errors.js'
+import { openResponseBody } from './response-body.js'
 import { summarizeWireRequest, type WireDiagnosticInput } from './request-diagnostics.js'
 import { CODE_MODE_TOOL_NAME, CODE_MODE_ANCHOR_NAMES, DIRECT_SUBAGENT_TOOL_NAME, DIRECT_SKILL_TOOL_NAME, OFFICIAL_SKILL_DESCRIPTION, type CodeModeHandle } from './code-mode.js'
 import {
@@ -118,22 +119,34 @@ export interface AdapterOptions {
   codeMode?: () => CodeModeHandle | undefined
 }
 
+const RETRYABLE_CODES = ['RATE_LIMIT', 'EGRESS_COOLING', 'STREAM_CLOSED']
+
 interface ChatChunk {
   choices?: Array<{
     delta?: {
       content?: string | null
       reasoning_content?: string | null
+      function_call?: unknown
       tool_calls?: Array<{ index?: number; id?: string; function?: { name?: string; arguments?: string } }>
     }
     finish_reason?: string | null
+    usage?: ChatUsage | null
   }>
-  usage?: {
-    prompt_tokens?: number
-    completion_tokens?: number
-    prompt_tokens_details?: { cached_tokens?: number }
-    completion_tokens_details?: { reasoning_tokens?: number }
-  }
+  usage?: ChatUsage | null
   error?: { message?: string; type?: string }
+}
+
+interface ChatUsage {
+  prompt_tokens?: number
+  completion_tokens?: number
+  total_tokens?: number
+  prompt_tokens_details?: { cached_tokens?: number; cache_write_tokens?: number }
+  completion_tokens_details?: { reasoning_tokens?: number }
+  prompt_cache_hit_tokens?: number
+  cached_tokens?: number
+  cache_read_input_tokens?: number
+  cache_created_input_tokens?: number
+  reasoning_tokens?: number
 }
 
 export class OpenCodeFreeAdapter extends LlmAdapter {
@@ -178,11 +191,11 @@ export class OpenCodeFreeAdapter extends LlmAdapter {
     return { id: provider, name: 'OpenCode Bridge' }
   }
 
-  /** DSH alone owns retry timers/budgets; never retry partial streams or tool failures. */
+  /** DSH owns the attempt boundary and retry budget; only classified failures are eligible. */
   override providerRetryPolicy(_provider: string): ResolvedRetryPolicy {
     return resolveRetryPolicy({
       mode: 'normal', maxRetries: 2,
-      retryableCodes: ['RATE_LIMIT', 'EGRESS_COOLING'],
+      retryableCodes: RETRYABLE_CODES,
       backoff: { initialDelayMs: 2000, maxDelayMs: MAX_PROVIDER_RETRY_AFTER_MS, jitterRatio: 0.2 },
     }, 'opencode-bridge retry policy')
   }
@@ -361,8 +374,10 @@ export class OpenCodeFreeAdapter extends LlmAdapter {
 
       const api = (meta?.api ?? this.options.recipe.baseUrl).replace(/\/$/, '')
       const endpoint = `${api}/chat/completions`
+      const origin = safeOrigin(endpoint)
+      const officialRoute = origin === 'https://opencode.ai'
       this.logger.debug('adapter', 'request', {
-        origin: safeOrigin(endpoint),
+        origin,
         model: safeModelId(options.model),
         session: sessionId,
         request: requestId,
@@ -402,7 +417,7 @@ export class OpenCodeFreeAdapter extends LlmAdapter {
           observedStatus = res.status
           egress = exit
           responseExits.set(res, exit)
-          const error = await httpError(res)
+          const error = await httpError(res, { signal })
           errors.set(res, error)
           serverWaitMs = retryAfterMs(res)
           // A typed free-usage rejection is terminal for this run, not a persisted
@@ -423,7 +438,7 @@ export class OpenCodeFreeAdapter extends LlmAdapter {
       lastTransportCode = undefined
       egress = responseExits.get(response) ?? egress
       if (!response.ok) {
-        let error = errors.get(response) ?? await httpError(response)
+        let error = errors.get(response) ?? await httpError(response, { signal })
         if (response.status === 429) {
           serverWaitMs = retryAfterMs(response)
           const wait = error.failure.providerRetryAfterMs
@@ -439,19 +454,49 @@ export class OpenCodeFreeAdapter extends LlmAdapter {
       const calls = new Map<number, WireCall>()
       let usage: TokenUsage | undefined
       let finishReason: string | null = null
+      let sawDone = false
 
-      for await (const event of sseEvents(response.body, signal)) {
-        if (event === '[DONE]') break
+      for await (const event of sseEvents(response.body, signal, officialRoute)) {
+        if (event === '[DONE]') {
+          sawDone = true
+          break
+        }
         let chunk: ChatChunk
         try {
           chunk = JSON.parse(event) as ChatChunk
         } catch {
+          if (officialRoute) throw malformedStreamEvent()
           continue
+        }
+        if (officialRoute && (!chunk || typeof chunk !== 'object' || Array.isArray(chunk))) {
+          throw malformedStreamEvent()
         }
         if (chunk.error) {
           throw new LlmError(chunk.error.message ?? 'opencode free tier stream error', 'PROVIDER_STREAM_ERROR' as BuiltinLlmFailureCode)
         }
-        const delta = chunk.choices?.[0]?.delta
+        const choice = chunk.choices?.[0]
+        const delta = choice?.delta
+        const reason = choice?.finish_reason
+        const hasFinishReason = typeof reason === 'string' && reason !== ''
+        let failureAfterDelta: IncompleteOfficialStream | undefined
+        if (officialRoute) {
+          if (reason != null && typeof reason !== 'string') throw malformedStreamEvent()
+          if (delta?.function_call != null) throw unsupportedLegacyCall()
+          if (delta?.tool_calls != null && !Array.isArray(delta.tool_calls)) throw incompleteToolBatch()
+          if (finishReason !== null && delta?.tool_calls?.length) throw incompleteToolBatch()
+          if (hasFinishReason) {
+            if (finishReason !== null && finishReason !== reason) {
+              throw new LlmError('Provider sent conflicting finish reasons.', 'PROVIDER_STREAM_ERROR' as BuiltinLlmFailureCode)
+            }
+            const failure = officialFinishFailure(reason)
+            if (failure instanceof IncompleteOfficialStream) {
+              if (calls.size || delta?.tool_calls?.length) throw incompleteToolBatch()
+              if (reason === 'network_error') throw failure
+              // An unknown reason can accompany a final text/reasoning delta.
+              failureAfterDelta = failure
+            } else if (failure) throw failure
+          }
+        }
         const text = delta?.content
         if (text) {
           if (open && open.kind !== 'text') yield* close()
@@ -477,6 +522,14 @@ export class OpenCodeFreeAdapter extends LlmAdapter {
           yield { type: 'reasoning-delta', index: open.index, text: reasoning }
         }
         for (const call of delta?.tool_calls ?? []) {
+          if (officialRoute && (
+            !call || typeof call !== 'object' || Array.isArray(call) ||
+            (call.index != null && (!Number.isSafeInteger(call.index) || call.index < 0)) ||
+            (call.id != null && typeof call.id !== 'string') ||
+            (call.function != null && (typeof call.function !== 'object' || Array.isArray(call.function))) ||
+            (call.function?.name != null && typeof call.function.name !== 'string') ||
+            (call.function?.arguments != null && typeof call.function.arguments !== 'string')
+          )) throw incompleteToolBatch()
           const slot = call.index ?? 0
           const current = calls.get(slot) ?? { id: '', name: '', arguments: '' }
           if (call.id) current.id = call.id
@@ -484,17 +537,23 @@ export class OpenCodeFreeAdapter extends LlmAdapter {
           if (call.function?.arguments) current.arguments += call.function.arguments
           calls.set(slot, current)
         }
-        if (chunk.usage) usage = toUsage(chunk.usage)
-        const reason = chunk.choices?.[0]?.finish_reason
-        if (reason) finishReason = reason
+        if (officialRoute) usage = toOfficialUsage(chunk.usage) ?? toOfficialUsage(choice?.usage) ?? usage
+        else if (chunk.usage) usage = toUsage(chunk.usage)
+        if (failureAfterDelta) throw failureAfterDelta
+        if (hasFinishReason) finishReason = reason
       }
 
       signal.throwIfAborted()
       yield* close()
 
       const wireCalls = [...calls.entries()].sort((a, b) => a[0] - b[0]).map(([, call]) => call)
-      if (wireCalls.length && finishReason !== 'tool_calls') {
-        throw new LlmError('Tool call batch did not finish completely; no tools were emitted.', 'TOOL_BRIDGE_INCOMPLETE' as BuiltinLlmFailureCode)
+      if (wireCalls.length && (finishReason !== 'tool_calls' || (officialRoute && wireCalls.some(call => !call.id || !call.name)))) {
+        throw incompleteToolBatch()
+      }
+      if (finishReason === null) {
+        // On OpenCode, [DONE] ends reading but does not confirm a completed choice.
+        if (officialRoute) throw new IncompleteOfficialStream('OpenAI Chat stream ended without finish_reason.')
+        if (!sawDone) throw new LlmError('Upstream closed the response stream before sending a completion marker.', 'PROVIDER_STREAM_ERROR' as BuiltinLlmFailureCode)
       }
       // Pass returned calls through under their own names. The one declaration
       // DSH cannot execute is the protocol placeholder, which exists only to
@@ -563,14 +622,18 @@ export class OpenCodeFreeAdapter extends LlmAdapter {
           : error instanceof LlmError
             ? error.failure
             : { message, code: (error as { name?: string }).name === 'TimeoutError' ? 'TIMEOUT' : 'STREAM_FAILED' }
+      // Only an identified official stream interruption may retry after output.
+      const canRecoverStream = error instanceof IncompleteOfficialStream
       const partial = outputStarted && !['TOOL_BRIDGE_REJECTED', 'TOOL_BRIDGE_INCOMPLETE'].includes(original.code)
-      const failure = partial ? { ...original, code: 'PARTIAL_STREAM_ERROR' } : original
+      const code = canRecoverStream ? 'STREAM_CLOSED' : partial ? 'PARTIAL_STREAM_ERROR'
+        : original.code === 'STREAM_CLOSED' ? 'PROVIDER_STREAM_ERROR' : original.code
+      const failure = code === original.code ? original : { ...original, code }
       const diagnostic = error instanceof UpstreamHttpError ? error.diagnostics : undefined
-      const retryEligible = !outputStarted && ['RATE_LIMIT', 'EGRESS_COOLING'].includes(failure.code)
+      const retryEligible = RETRYABLE_CODES.includes(failure.code)
       const transport = lastTransportCode ?? safeTransportCode((error as { cause?: { code?: unknown } })?.cause?.code)
       const data = {
         model: safeModelId(options.model), code: failure.code,
-        ...(partial ? { originalCode: original.code } : {}),
+        ...(failure.code !== original.code ? { originalCode: original.code } : {}),
         ...(transport ? { transportCode: transport } : {}),
         ...(requestId ? { request: requestId } : {}),
         ...(egress ? { egress } : {}),
@@ -630,7 +693,70 @@ export class OpenCodeFreeAdapter extends LlmAdapter {
   }
 }
 
-function toUsage(usage: NonNullable<ChatChunk['usage']>): TokenUsage {
+class IncompleteOfficialStream extends LlmError {
+  constructor(message: string) { super(message, 'STREAM_CLOSED') }
+}
+
+function malformedStreamEvent(): LlmError {
+  return new LlmError('Provider sent a malformed SSE event.', 'PROVIDER_STREAM_ERROR' as BuiltinLlmFailureCode)
+}
+
+function incompleteToolBatch(): LlmError {
+  return new LlmError('Tool call batch did not finish completely; no tools were emitted.', 'TOOL_BRIDGE_INCOMPLETE' as BuiltinLlmFailureCode)
+}
+
+function unsupportedLegacyCall(): LlmError {
+  return new LlmError('Provider used an unsupported legacy tool call format.', 'PROVIDER_STREAM_ERROR' as BuiltinLlmFailureCode)
+}
+
+function officialFinishFailure(reason: string): LlmError | undefined {
+  switch (reason) {
+    case 'stop': case 'end': case 'length': case 'tool_calls': return
+    case 'content_filter': return new LlmError('Provider blocked the response.', 'PROVIDER_STREAM_ERROR' as BuiltinLlmFailureCode)
+    case 'error': return new LlmError('Provider reported a stream error.', 'PROVIDER_STREAM_ERROR' as BuiltinLlmFailureCode)
+    case 'network_error': return new IncompleteOfficialStream('Provider reported a network error.')
+    case 'function_call': return unsupportedLegacyCall()
+    default: return new IncompleteOfficialStream('Provider returned an unknown finish_reason.')
+  }
+}
+
+function tokenCount(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : undefined
+}
+
+function toOfficialUsage(usage: ChatUsage | null | undefined): TokenUsage | undefined {
+  if (!usage || typeof usage !== 'object') return
+  const prompt = tokenCount(usage.prompt_tokens)
+  const completion = tokenCount(usage.completion_tokens)
+  const reported = tokenCount(usage.total_tokens)
+  const read = tokenCount(usage.prompt_tokens_details?.cached_tokens) ?? tokenCount(usage.prompt_cache_hit_tokens)
+    ?? tokenCount(usage.cached_tokens) ?? tokenCount(usage.cache_read_input_tokens)
+  const write = tokenCount(usage.prompt_tokens_details?.cache_write_tokens) ?? tokenCount(usage.cache_created_input_tokens)
+  const reasoning = tokenCount(usage.completion_tokens_details?.reasoning_tokens) ?? tokenCount(usage.reasoning_tokens)
+  if ([prompt, completion, reported, read, write, reasoning].every(count => count === undefined)) return
+
+  // DSH's cache counts are disjoint from uncached input, unlike OpenCode's inclusive prompt total.
+  const cached = (read ?? 0) + (write ?? 0)
+  const consistentCache = Number.isSafeInteger(cached) && (prompt === undefined || cached <= prompt)
+  const inputTokens = (prompt ?? 0) - (consistentCache && prompt !== undefined ? cached : 0)
+  let outputTokens = completion ?? 0
+  if (prompt !== undefined && completion !== undefined && reasoning !== undefined && reported === prompt + completion + reasoning) {
+    outputTokens += reasoning
+  }
+  const expected = prompt !== undefined && completion !== undefined ? prompt + outputTokens : undefined
+  const knownMinimum = (prompt ?? (consistentCache ? cached : 0)) + (completion === undefined ? (reasoning ?? 0) : outputTokens)
+  const totalTokens = usage.total_tokens == null ? tokenCount(expected)
+    : reported !== undefined && (expected === undefined ? reported >= knownMinimum : reported === expected) ? reported : undefined
+  return {
+    inputTokens, outputTokens,
+    ...(totalTokens !== undefined ? { totalTokens } : {}),
+    ...(consistentCache && read !== undefined ? { cacheReadTokens: read } : {}),
+    ...(consistentCache && write !== undefined ? { cacheWriteTokens: write } : {}),
+    ...(reasoning !== undefined && (completion === undefined || reasoning <= outputTokens) ? { reasoningTokens: reasoning } : {}),
+  }
+}
+
+function toUsage(usage: ChatUsage): TokenUsage {
   const cached = usage.prompt_tokens_details?.cached_tokens ?? 0
   const reasoning = usage.completion_tokens_details?.reasoning_tokens
   return {
@@ -654,30 +780,44 @@ function safeOrigin(endpoint: string): string {
   try { return new URL(endpoint).origin } catch { return '(unavailable)' }
 }
 
-/** Line-based SSE reader yielding `data:` payloads. */
-async function* sseEvents(body: ReadableStream<Uint8Array>, signal: AbortSignal): AsyncGenerator<string> {
-  const reader = body.getReader()
+/** Official SSE dispatches complete events; custom relays retain line-based compatibility. */
+async function* sseEvents(body: ReadableStream<Uint8Array>, signal: AbortSignal, strictFraming: boolean): AsyncGenerator<string> {
+  const reader = openResponseBody(body, signal)
   const decoder = new TextDecoder()
+  const data: string[] = []
   let buffer = ''
+  let skipLF = false
   try {
     for (;;) {
-      signal.throwIfAborted()
       const { done, value } = await reader.read()
       if (done) break
-      buffer += decoder.decode(value, { stream: true })
-      let newline = buffer.indexOf('\n')
-      while (newline >= 0) {
+      const chunk = decoder.decode(value, { stream: true })
+      if (!chunk) continue
+      buffer += skipLF && chunk.startsWith('\n') ? chunk.slice(1) : chunk
+      skipLF = false
+      for (;;) {
+        const newline = strictFraming ? buffer.search(/[\r\n]/) : buffer.indexOf('\n')
+        if (newline < 0) break
+        const separator = buffer[newline]
         const line = buffer.slice(0, newline).replace(/\r$/, '')
         buffer = buffer.slice(newline + 1)
-        if (line.startsWith('data:')) {
-          const payload = line.slice(5).trim()
-          if (payload) yield payload
+        if (strictFraming && separator === '\r') {
+          if (buffer.startsWith('\n')) buffer = buffer.slice(1)
+          else if (!buffer) skipLF = true
         }
-        newline = buffer.indexOf('\n')
+        if (strictFraming && !line) {
+          const payload = data.join('\n').trim()
+          data.length = 0
+          if (payload && payload !== 'null' && payload !== ': keepalive') yield payload
+        } else if (line.startsWith('data:')) {
+          const value = line.slice(5)
+          if (strictFraming) data.push(value.startsWith(' ') ? value.slice(1) : value)
+          else if (value.trim()) yield value.trim()
+        } else if (strictFraming && line === 'data') data.push('')
       }
     }
   } finally {
-    reader.releaseLock()
+    reader.release()
   }
 }
 

@@ -172,12 +172,13 @@ After the model issues a call, execution and permissions stay in DSH; the bridge
 
 ## 6. Error handling and diagnostics
 
-- **Streaming**: incremental SSE parse; a stream failure after output starts is not replayed (`PARTIAL_STREAM_ERROR`).
+- **Streaming**: on `https://opencode.ai`, the adapter parses complete SSE events. `[DONE]` ends reading; a missing or unknown `finish_reason` or an explicit `network_error` can be retried by DSH (`STREAM_CLOSED`) when no unconfirmed tool batch is present, even after text or reasoning appears. DSH keeps the failed fragments in the session log and displays the new attempt in the same place in chat. Conflicting terminal frames, filtered content, and incomplete tool batches do not trigger this retry. Custom relays can still end non-tool replies with `[DONE]` alone. The selected route determines parsing; redirects do not switch protocols.
+- **Usage**: official routes read `usage` from the response or its first choice. DSH counts uncached input, cache reads, and cache writes separately. The bridge subtracts cache counts from the provider's prompt total and only reports a consistent overall total. Reasoning tokens are not counted twice in output.
 - **Free-tier refusal**: 429 + `FreeUsageLimitError` → `FREE_USAGE_LIMIT`. The turn ends without an automatic retry or a retry delay; the raw `Retry-After` stays in diagnostics. The log normally records `free_usage_limit` without inferring quota exhaustion. It still records `endpoint_unavailable` when the upstream returns the exact endpoint-unavailable message.
 - **Wait scope**: new requests inherit no per-model wait; no in-memory model lock, no cooldown files; upgrade clears legacy files.
 - **Transient rate limit**: retries scheduled by DSH (max 2, initial 2s, jitter 0.2); retryable wait capped at 15 min, raw value in diagnostics.
 - **Clear cooling**: one RPC synchronously clears pool waits, backoff counters and legacy files; no restart needed.
-- **Cancellation**: checked before POST, after buffering, before each tool block.
+- **Cancellation**: caller cancellation or plugin unload ends the wait for headers, SSE, or an HTTP error body. After an early `[DONE]`, the bridge cancels the unread body and releases the JavaScript reader. With `wreq-js@3.3.0`, loopback tests show the connection closing after cancellation once headers have arrived; 3.2.0 did not, which is why the dependency was upgraded. The existing request deadline is unchanged.
 
 Per official v2.3.0 error classification and ModelRetry: quota refusal is not auto-retried; only transient/internal errors use retry waits, capped at 15 min. Official general retry budget is 10; the plugin keeps DSH's 2. What is aligned is quota handling and wait scope, not replacing the host retry loop.
 

@@ -1,7 +1,7 @@
 # FreeUsageLimitError：复现与诊断修复
 
 - 日期：2026-11-29（Asia/Shanghai）。用户报告模型请求显示 “Free usage limit reached”，期望得到模型回复。
-- 状态：**本地诊断误标已修复并通过自检；官方客户端也出现免费使用限制错误，具体原因待确认。** 未验收、未集成、未发布；没有修改已安装插件或 profile。
+- 状态：**诊断修复已随 GitHub `v1.2.4` 发布；官方客户端也出现免费使用限制错误，具体原因待确认。** 未做正式验收，没有修改已安装插件或 profile。发布验证见[交付记录](#github-v124-交付记录)。
 - 范围：首轮授权本地调查、针对性修复与回归，未发真实推理请求。随后用户明确授权用官方客户端测试，见[补充实测](#授权后的官方客户端实测)。未付费、变更授权或协议，也未重新发桥接请求。这是单个错误分类模块的局部修复，不属于 [T-0001](../tasks/T-0001-engineering-foundation/TASK.md) 的治理候选，也没有对应的独立审查问题 ID。
 
 ## 证据与结论
@@ -76,4 +76,13 @@ opencode.exe --standalone --log-level error run --format json --title "Official 
 
 未在当前 GUI 发起新请求，尚无上游恢复或该候选实机生效的证据。若需要立即推理，可选用已获授权、当前可用的模型提供方；若稍后重试，可参考桥接当时记录的上游等待提示，但它不保证恢复。具体限制原因应以 OpenCode 正式渠道提供的信息为准。
 
-代码与记录只在上述工作区，未暂存或提交；其他分支、worktree、远程不自动可见。[T-0001 的实施报告](../tasks/T-0001-engineering-foundation/IMPLEMENTATION-001.md)仍只适用于原治理候选，不能作为本次插件行为的验证证据。
+上述本地自检记录形成时，代码尚未集成。[T-0001 的实施报告](../tasks/T-0001-engineering-foundation/IMPLEMENTATION-001.md)仍只适用于原治理候选，不能作为本次插件行为的验证证据。
+
+## GitHub v1.2.4 交付记录
+
+- 用户明确授权同时纳入工作区其他可发布改动，仅发 GitHub Release；npm 由用户手动发布。隔离候选纳入诊断修复、回归、双语文档、普通 CI、审计和治理任务记录，共 29 个差异文件（含版本清单）。三个统计文件的工作区 blob 与基准一致，无内容差异；12 项未跟踪临时材料留在本地，未接触请求转储内容。现有发布流程和依赖锁定未修改。
+- 本地隔离验证：`npm.cmd run typecheck`、`npm.cmd run build`、启用 pnpm 打包夹具的 `npm.cmd test` 均通过，487/487；`pnpm 11.28.5 pack`、发布检查器和校验和通过。此处使用已有依赖；GitHub 两条工作流另在干净环境完成 locked install。暂存时复核凭据模式，仅命中已识别的模拟值；T-0001 的 7 个 C1 文件在暂存区指纹保持一致。
+- 以非强制原子推送将 `main` 和 `v1.2.4` 同步为 [`5e9081e7923899aa05d8b57ad54a2b3d51117291`](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/commit/5e9081e7923899aa05d8b57ad54a2b3d51117291)。[普通检查](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/actions/runs/46260447776)和[标签发布](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/actions/runs/46260447796)均成功。[GitHub Release](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/releases/tag/v1.2.4)于 `2026-11-29 20:05:57 +08:00` 公开；双语正文与候选生成的发行说明一致。
+- 重新下载 [安装包](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/releases/download/v1.2.4/dsh-opencode-bridge-1.2.4.tgz)及 [SHA256SUMS](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/releases/download/v1.2.4/SHA256SUMS)。包 SHA-256：`4889436ba1a842859ad9b3f56bb27d2e2f439723ca377a3a59d6464f92eccfa1`；与 GitHub 摘要及清单一致。首轮本地逐项核验识别出 Windows `core.autocrlf` 的换行差异；关闭该隔离快照的转换、以 LF 重建后，发布检查器逐字节复验全部 76 个文件通过。未降低检查或替换发布资产。
+- 未执行 npm 发布、DSH 安装或线上推理验证。发布当时在隔离副本操作，本段为发布完成后的本地记录，不在已发布标签内。手动发 npm 建议直接用上述已验证的 GitHub 包。
+- 2026-11-29 20:17 +08:00，按用户要求将原工作区 `main` 就地快进到 `5e9081e`。先按文件与发布前指纹核对并在副本演练，只更新 5 个需同步的版本文件；21 个已匹配文件字节不变，3 份发布后追加的本地记录保留，未接触 12 项未跟踪临时材料。`npm.cmd pkg get version` 返回 `1.2.4`，`node scripts/release-check.mjs --tag v1.2.4` 通过；未提交或推送新的差异，未执行 `npm publish`。

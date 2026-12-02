@@ -1,0 +1,27 @@
+{
+  "at": "2026-11-25T13:18:37.060Z",
+  "model": "deepseek-v4.1-flash-free",
+  "results": [
+    {
+      "label": "A control-codemode",
+      "status": 200,
+      "retryAfter": null,
+      "pointsToMidnight": null,
+      "snippet": "PROBE_A_OK"
+    },
+    {
+      "label": "B post-skill-codemode",
+      "status": 200,
+      "retryAfter": null,
+      "pointsToMidnight": null,
+      "snippet": "PRO"
+    },
+    {
+      "label": "C rich-direct",
+      "status": 200,
+      "retryAfter": null,
+      "pointsToMidnight": null,
+      "snippet": "PROBE_C"
+    }
+  ]
+}

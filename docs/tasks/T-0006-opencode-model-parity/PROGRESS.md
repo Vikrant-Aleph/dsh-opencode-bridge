@@ -18,4 +18,6 @@
 
 2026-12-03（00:48 前后）：用户以外部审查者在主工作区落盘 [REVIEW-005.md](REVIEW-005.md) 的方式交付 C8 独立复核（隔离副本 `%TEMP%\dsh-WBEEAY\dsh-review-c8-eb601f479da5`、独立指纹核对 16/16、专项 112 通过、取消夹具五种模式全部关闭对端连接）。结论**通过**：R-004、R-008、R-009 更新为 `VERIFIED`，R-004 的原生 `Host` 差异维持「仅记录」。台账与 [TASK](TASK.md) 已同步。任务仍未验收（真实网关、HTTPS/代理、干净全新安装、宿主 GUI 原位重试展示等边界见 REVIEW-005）。
 
+2026-12-03（00:57）：用户授权「归档、提交并发版」。完成：T-0005/T-0006 双双出具 [REPORT-001](REPORT-001.md)（逐项 AC 通过），索引移入历史区、路径原地归档；版本同步为 `1.3.1`（CHANGELOG 未发布小节移入 `[1.3.1] - 2026-12-03`，README/包清单同步）。发布前隔离副本最终回归：类型检查、干净构建、全量 576 项（575 通过、1 项可选打包夹具跳过）、文档测试 19 项全部通过。提交 `9e25f58` 推送 `main` 并打 `v1.3.1` tag；[Tagged plugin release](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/actions/runs/46929920163) 工作流成功，[GitHub Release v1.3.1](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/releases/tag/v1.3.1) 已发布（`.tgz` + `SHA256SUMS`）。npm 发布为用户手动操作，未执行。
+
 既有 T-0005 报告仅适用 C1 指纹。随后修改同名候选文件时须重新验证，不改写历史报告。新增记录与未提交改动只在原工作区，其他分支或 worktree 不会自动取得。

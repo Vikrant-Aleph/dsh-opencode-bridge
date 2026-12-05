@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="380" viewBox="0 0 960 380" role="img" aria-labelledby="chart-title chart-description">
   <title id="chart-title">Cumulative npm downloads — dsh-opencode-bridge</title>
-  <desc id="chart-description">2026-10-18 → 2026-12-02: 9,418 total downloads.</desc>
+  <desc id="chart-description">2026-10-18 → 2026-12-04: 9,766 total downloads.</desc>
   <defs><linearGradient id="download-area" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#3b82f6" stop-opacity="0.22"/><stop offset="1" stop-color="#3b82f6" stop-opacity="0.02"/></linearGradient></defs>
   <rect x="0.5" y="0.5" width="959" height="379" rx="16" fill="#ffffff" stroke="#dce5f0"/>
   <g font-family="system-ui, -apple-system, 'Segoe UI', 'Noto Sans CJK SC', sans-serif">
     <text x="32" y="43" fill="#0f172a" font-size="23" font-weight="650">Cumulative npm downloads</text>
     <text x="32" y="70" fill="#64748b" font-size="14">dsh-opencode-bridge</text>
-    <text x="928" y="48" text-anchor="end" fill="#2563eb" font-size="32" font-weight="700">9,418</text>
+    <text x="928" y="48" text-anchor="end" fill="#2563eb" font-size="32" font-weight="700">9,766</text>
     <text x="928" y="72" text-anchor="end" fill="#64748b" font-size="12">TOTAL DOWNLOADS</text>
     <line x1="80" y1="296" x2="928" y2="296" stroke="#e7edf5"/>
     <text x="66" y="300" text-anchor="end" fill="#64748b" font-size="12">0</text>
@@ -19,16 +19,16 @@
     <text x="66" y="165" text-anchor="end" fill="#64748b" font-size="12">7,500</text>
     <line x1="80" y1="116" x2="928" y2="116" stroke="#e7edf5"/>
     <text x="66" y="120" text-anchor="end" fill="#64748b" font-size="12">10,000</text>
-    <path d="M80 284.8 L98.84 284.8 L117.69 284.8 L136.53 277.66 L155.38 271.23 L174.22 265.65 L193.07 263.76 L211.91 261.57 L230.76 259.3 L249.6 257.93 L268.44 256.18 L287.29 254.53 L306.13 253.14 L324.98 251.92 L343.82 250.08 L362.67 248.79 L381.51 247.24 L400.36 245.98 L419.2 244.56 L438.04 243.48 L456.89 242.04 L475.73 240.79 L494.58 239.84 L513.42 238.67 L532.27 237.41 L551.11 236.1 L569.96 223.96 L588.8 217.54 L607.64 201.37 L626.49 198.33 L645.33 193.67 L664.18 184.65 L683.02 178.95 L701.87 175.04 L720.71 172.56 L739.56 166.36 L758.4 163.07 L777.24 160.46 L796.09 154.29 L814.93 151.32 L833.78 147.99 L852.62 145.92 L871.47 140.48 L890.31 137.82 L909.16 135.8 L928 126.48 L928 296 L80 296 Z" fill="url(#download-area)"/>
-    <path d="M80 284.8 L98.84 284.8 L117.69 284.8 L136.53 277.66 L155.38 271.23 L174.22 265.65 L193.07 263.76 L211.91 261.57 L230.76 259.3 L249.6 257.93 L268.44 256.18 L287.29 254.53 L306.13 253.14 L324.98 251.92 L343.82 250.08 L362.67 248.79 L381.51 247.24 L400.36 245.98 L419.2 244.56 L438.04 243.48 L456.89 242.04 L475.73 240.79 L494.58 239.84 L513.42 238.67 L532.27 237.41 L551.11 236.1 L569.96 223.96 L588.8 217.54 L607.64 201.37 L626.49 198.33 L645.33 193.67 L664.18 184.65 L683.02 178.95 L701.87 175.04 L720.71 172.56 L739.56 166.36 L758.4 163.07 L777.24 160.46 L796.09 154.29 L814.93 151.32 L833.78 147.99 L852.62 145.92 L871.47 140.48 L890.31 137.82 L909.16 135.8 L928 126.48" fill="none" stroke="#2563eb" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-    <circle cx="928" cy="126.48" r="4.5" fill="#2563eb" stroke="#ffffff" stroke-width="2"/>
+    <path d="M80 284.8 L98.04 284.8 L116.09 284.8 L134.13 277.66 L152.17 271.23 L170.21 265.65 L188.26 263.76 L206.3 261.57 L224.34 259.3 L242.38 257.93 L260.43 256.18 L278.47 254.53 L296.51 253.14 L314.55 251.92 L332.6 250.08 L350.64 248.79 L368.68 247.24 L386.72 245.98 L404.77 244.56 L422.81 243.48 L440.85 242.04 L458.89 240.79 L476.94 239.84 L494.98 238.67 L513.02 237.41 L531.06 236.1 L549.11 223.96 L567.15 217.54 L585.19 201.37 L603.23 198.33 L621.28 193.67 L639.32 184.65 L657.36 178.95 L675.4 175.04 L693.45 172.56 L711.49 166.36 L729.53 163.07 L747.57 160.46 L765.62 154.29 L783.66 151.32 L801.7 147.99 L819.74 145.92 L837.79 140.48 L855.83 137.82 L873.87 135.8 L891.91 126.48 L909.96 122.84 L928 120.21 L928 296 L80 296 Z" fill="url(#download-area)"/>
+    <path d="M80 284.8 L98.04 284.8 L116.09 284.8 L134.13 277.66 L152.17 271.23 L170.21 265.65 L188.26 263.76 L206.3 261.57 L224.34 259.3 L242.38 257.93 L260.43 256.18 L278.47 254.53 L296.51 253.14 L314.55 251.92 L332.6 250.08 L350.64 248.79 L368.68 247.24 L386.72 245.98 L404.77 244.56 L422.81 243.48 L440.85 242.04 L458.89 240.79 L476.94 239.84 L494.98 238.67 L513.02 237.41 L531.06 236.1 L549.11 223.96 L567.15 217.54 L585.19 201.37 L603.23 198.33 L621.28 193.67 L639.32 184.65 L657.36 178.95 L675.4 175.04 L693.45 172.56 L711.49 166.36 L729.53 163.07 L747.57 160.46 L765.62 154.29 L783.66 151.32 L801.7 147.99 L819.74 145.92 L837.79 140.48 L855.83 137.82 L873.87 135.8 L891.91 126.48 L909.96 122.84 L928 120.21" fill="none" stroke="#2563eb" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="928" cy="120.21" r="4.5" fill="#2563eb" stroke="#ffffff" stroke-width="2"/>
     <text x="80" y="322" text-anchor="start" fill="#64748b" font-size="12">2026-10-18</text>
-    <text x="249.6" y="322" text-anchor="middle" fill="#64748b" font-size="12">2026-10-27</text>
-    <text x="419.2" y="322" text-anchor="middle" fill="#64748b" font-size="12">2026-11-05</text>
-    <text x="588.8" y="322" text-anchor="middle" fill="#64748b" font-size="12">2026-11-14</text>
-    <text x="758.4" y="322" text-anchor="middle" fill="#64748b" font-size="12">2026-11-23</text>
-    <text x="928" y="322" text-anchor="end" fill="#64748b" font-size="12">2026-12-02</text>
+    <text x="242.38" y="322" text-anchor="middle" fill="#64748b" font-size="12">2026-10-27</text>
+    <text x="422.81" y="322" text-anchor="middle" fill="#64748b" font-size="12">2026-11-06</text>
+    <text x="585.19" y="322" text-anchor="middle" fill="#64748b" font-size="12">2026-11-15</text>
+    <text x="765.62" y="322" text-anchor="middle" fill="#64748b" font-size="12">2026-11-25</text>
+    <text x="928" y="322" text-anchor="end" fill="#64748b" font-size="12">2026-12-04</text>
     <text x="32" y="356" fill="#64748b" font-size="12">Official npm statistics · updated daily · UTC</text>
-    <text x="928" y="356" text-anchor="end" fill="#64748b" font-size="12">2026-10-18 → 2026-12-02</text>
+    <text x="928" y="356" text-anchor="end" fill="#64748b" font-size="12">2026-10-18 → 2026-12-04</text>
   </g>
 </svg>

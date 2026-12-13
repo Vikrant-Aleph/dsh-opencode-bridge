@@ -6,6 +6,15 @@ Releases are published from `v*` tags, and the notes on the release page are tak
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-13
+
+### Changed
+
+- **Targets DSH 0.3.0-rc.1.** Code Mode now uses the new PTC tool registry: a private `PtcToolRegistry` replaces `PtcExecutor`, programs dispatch through `executeToolBatch` and `ToolExecutionPipeline`, and `renderToolsSdk` renders the SDK declarations.
+- **`execute` is granted per Agent.** `register(tool, { when })` is gone, so an `AgentToolRegistry` is included in `ctx.tools` and adds or withdraws the transport per Agent on `agent/pre-step`, using the model selection captured for that step; `agent/created` and Agents already live at load are handled the same way.
+- **Image request targets follow the new contract.** `ImageRequestTarget.maxBytes` split into `maxImageBytes` and `imageTargetBytes`; this route applies one budget to both.
+- **Declares a DSH floor.** `engines.dsh` is `>=0.3.0-rc.1`, and the optional peer dependency moves from `dsh-tool-executor-ptc` to `dsh-tool-registry-ptc`.
+
 ## [1.3.1] - 2026-12-03
 
 ### Fixed

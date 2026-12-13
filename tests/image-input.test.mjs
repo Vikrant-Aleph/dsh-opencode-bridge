@@ -38,7 +38,7 @@ test('each policy field rejects non-positive, fractional, unsafe and non-number 
 test('targets use official geometry, without upscaling, and the configured byte target', () => {
   const policy = resolveImageInputPolicy({ maxPixels: 1000000, maxImageBytes: 123 })
   for (const [width, height] of [[3200, 2400], [1, 99999], [20, 30], [99999, 1]]) {
-    assert.deepEqual(requestImageTarget(ref('a', { width, height }), policy), { ...requestImageDimensions(width, height, policy.maxPixels), maxBytes: 123 })
+    assert.deepEqual(requestImageTarget(ref('a', { width, height }), policy), { ...requestImageDimensions(width, height, policy.maxPixels), maxImageBytes: 123, imageTargetBytes: 123 })
   }
 })
 
@@ -94,10 +94,11 @@ test('request bytes charge each duplicate with base64 padding and report offload
   assert.equal(attachments.calls.length, 1)
 })
 
-test('actual encoded size, not maxBytes target, controls total budget', async () => {
+test('actual encoded size, not the byte target, controls total budget', async () => {
   const attachments = reader(attachment => version(attachment, { data: new Uint8Array(10), bytes: 10 }))
   await assert.rejects(prepare([user(image())], attachments, { policy: { maxImageBytes: 1, maxRequestImageBytes: 12 } }), code(IMAGE_OFFLOAD_REQUIRED_CODE))
-  assert.equal(attachments.calls[0].target.maxBytes, 1)
+  assert.equal(attachments.calls[0].target.maxImageBytes, 1)
+  assert.equal(attachments.calls[0].target.imageTargetBytes, 1)
   const projection = await prepare([user(image())], reader(attachment => version(attachment, { data: new Uint8Array(10), bytes: 10 })), { policy: { maxImageBytes: 1, maxRequestImageBytes: 16 } })
   assert.equal(projection.imageParts(image(), 'user')[1].type, 'image_url')
 })

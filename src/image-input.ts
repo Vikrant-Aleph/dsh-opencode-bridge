@@ -32,7 +32,13 @@ export function resolveImageInputPolicy(input?: Partial<ImageInputPolicy>): Read
 }
 
 export function requestImageTarget(ref: ImageAttachmentRef, policy: ImageInputPolicy): ImageRequestTarget {
-  return { ...requestImageDimensions(ref.width, ref.height, policy.maxPixels), maxBytes: policy.maxImageBytes }
+  // 0.3.0-rc.1 split the single `maxBytes` cap into a hard encoded-byte limit and a
+  // softer preferred target. This route has one configured budget, so both take it.
+  return {
+    ...requestImageDimensions(ref.width, ref.height, policy.maxPixels),
+    maxImageBytes: policy.maxImageBytes,
+    imageTargetBytes: policy.maxImageBytes,
+  }
 }
 
 const TOOL_IMAGE_OMITTED = '[image omitted because this route does not accept images in tool results]'

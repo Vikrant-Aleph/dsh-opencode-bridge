@@ -1,7 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { OpenCodeFreeAdapter } from '../lib/adapter.js'
-import { PtcExecutor } from '@deepseek-ai/dsh-tool-executor-ptc'
 import { CODE_MODE_TOOL_NAME, CODE_MODE_ANCHOR_NAMES, OFFICIAL_SKILL_DESCRIPTION, createCodeMode } from '../lib/code-mode.js'
 
 const recipe = { baseUrl: 'https://opencode.ai/inference/openai/v1', apiKey: 'public', userAgent: 'opencode/latest/2.2.0/cli', client: 'cli', project: 'global', extraHeaders: {} }
@@ -10,6 +9,38 @@ const richRead = { name: 'read', description: 'A rich read description that the 
 const richWrite = { name: 'write', description: 'A rich write description.', parameters: { type: 'object', properties: { file_path: { type: 'string' }, content: { type: 'string' } }, required: ['file_path', 'content'], additionalProperties: false } }
 const handle = { dispose() {}, instruction: 'INSTRUCTION_MARKER', renderCatalog: tools => 'CATALOG_MARKER:' + tools.filter(t => t.name !== CODE_MODE_TOOL_NAME).map(t => t.name).join(',') }
 const ok = () => new Response('data: {"choices":[{"delta":{"content":"ok"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n')
+
+/**
+ * Minimal Host stand-in for `createCodeMode` under DSH 0.3.0-rc.1: a PTC runtime, an event
+ * bus that records listeners, and the `ctx.tools` / `ctx.agents` services the transport and
+ * its per-Agent admission touch.
+ */
+function fakeHost({ readDefinition, agents = [] } = {}) {
+  const listeners = new Map()
+  const registered = new Map()
+  const included = []
+  const admissions = new Map()
+  return {
+    registered,
+    included,
+    admissions,
+    listeners,
+    get: name => name === 'ptcRuntime' ? { language: 'typescript', programFormat: 'function-body' } : undefined,
+    on: (event, listener) => {
+      listeners.set(event, listener)
+      return () => listeners.delete(event)
+    },
+    effect: () => () => {},
+    agents: { list: () => agents },
+    tools: {
+      get: name => name === 'read' ? readDefinition : registered.get(name),
+      include: registry => { included.push(registry); return () => {} },
+      execute: async () => ({ results: [], additionalContexts: [], concluded: false }),
+    },
+    // Stands in for `ctx.tools.register` used through the included registry.
+    recordAdmission: (agent, names) => admissions.set(agent, names),
+  }
+}
 function adapter(t, { codeMode, tools }) {
   let body
   t.mock.method(globalThis, 'fetch', async (_url, init) => { body = JSON.parse(init.body); return ok() })
@@ -75,18 +106,20 @@ test('createCodeMode falls back to direct declaration when the host has no PTC r
   assert.equal(handle, undefined)
 })
 
+test('createCodeMode falls back when the PTC runtime is not TypeScript', () => {
+  // 0.3.0-rc.1 ships only the TypeScript SDK renderer, so another language must decline
+  // rather than render a catalog it cannot type.
+  const ctx = { get: () => ({ language: 'python', programFormat: 'function-body' }) }
+  const handle = createCodeMode(ctx, { providers: ['opencode-bridge'] })
+  assert.equal(handle, undefined)
+})
+
 test('renderCatalog shows each tool\'s real return type, not a generic placeholder', () => {
   const readDefinition = {
     name: 'read',
     output: { schema: { type: 'object', additionalProperties: false, properties: { lines: { type: 'array', items: { type: 'string' } }, totalLines: { type: 'number' } }, required: ['lines', 'totalLines'] } },
   }
-  const ctx = {
-    get: name => name === 'ptcRuntime' ? { language: 'typescript', programFormat: 'function-body' } : undefined,
-    on: () => () => {},
-    effect: () => () => {},
-    tools: { get: name => name === 'read' ? readDefinition : undefined, register: () => () => {} },
-    systemPrompt: { getSectionOrder: () => 100 },
-  }
+  const ctx = fakeHost({ readDefinition })
   const handle = createCodeMode(ctx, { providers: ['opencode-bridge'] })
   assert.ok(handle, 'expected a Code Mode handle with a PTC runtime present')
   const catalog = handle.renderCatalog([{ name: 'read', description: 'Read a file.', parameters: { type: 'object', properties: { file_path: { type: 'string' } }, required: ['file_path'] } }])
@@ -143,24 +176,91 @@ test('Code Mode emits only actual native calls admitted for the step', async t =
   assert.deepEqual(await collect([executeSchema, richRead]), ['execute'])
 })
 
-test('execute passes a narrowed borrowed tool set to PTC but leaves the host set intact', async t => {
-  let registered, nestedSet
-  const ctx = { get: name => name === 'ptcRuntime' ? { language: 'typescript', programFormat: 'function-body' } : undefined, on: () => () => {}, effect: () => () => {}, tools: { register: tool => { registered = tool; return () => {} }, get: () => undefined }, systemPrompt: { getSectionOrder: () => 100 } }
+test('the transport is included through an AgentToolRegistry and admitted per Agent', () => {
+  const agent = { id: 'session-1' }
+  const ctx = fakeHost({ agents: [agent] })
   const codeMode = createCodeMode(ctx, { providers: ['opencode-bridge'] })
-  assert.ok(!codeMode.renderCatalog([subagent, skill, richRead]).includes('subagent'))
-  assert.ok(!codeMode.renderCatalog([subagent, skill, richRead]).includes('skill'))
-  t.mock.method(PtcExecutor.prototype, 'execute', async ({ toolSet }) => {
-    nestedSet = toolSet
-    return { additionalContexts: [], results: [{ result: { value: { result: 1 } } }] }
+  assert.ok(codeMode, 'expected a Code Mode handle')
+
+  // One registry is included in ctx.tools, holding only the transport.
+  assert.equal(ctx.included.length, 1)
+  const registry = ctx.included[0]
+  assert.deepEqual(registry.getAll().map(tool => tool.name), [CODE_MODE_TOOL_NAME])
+
+  // An Agent present at load has no captured selection yet, so it is admitted empty.
+  assert.deepEqual(registry.getAll(agent), [])
+
+  // A step served by a bridged route admits the transport for that Agent only.
+  const preStep = ctx.listeners.get('agent/pre-step')
+  assert.ok(preStep, 'agent/pre-step must be observed to follow the live selection')
+  let nextCalled = false
+  preStep({ agent, modelSelection: { provider: 'opencode-bridge', model: 'fixture' } }, () => {
+    nextCalled = true
+    return Promise.resolve({ kind: 'enter', messages: [] })
   })
-  const agent = {}
-  const original = new Map([['subagent', subagent], ['skill', skill], ['execute', executeSchema], ['read', richRead]])
-  let disposed = false
-  const toolSet = { view: scope => scope === agent ? original : new Map(), dispose: () => { disposed = true } }
-  await registered.execute({ code: 'return 1', description: 'Test nested set' }, { callId: 'fixture', signal: new AbortController().signal, toolSet, agent })
-  assert.deepEqual([...nestedSet.view(agent).keys()], ['read'])
-  assert.equal(nestedSet.view({}).size, 0)
-  nestedSet.dispose()
-  assert.ok(!disposed)
-  assert.deepEqual([...original.keys()], ['subagent', 'skill', 'execute', 'read'])
+  assert.ok(nextCalled, 'the waterfall must continue so the step still enters')
+  assert.deepEqual(registry.getAll(agent).map(tool => tool.name), [CODE_MODE_TOOL_NAME])
+
+  // A step served by another provider withdraws it again.
+  preStep({ agent, modelSelection: { provider: 'workbuddy-global', model: 'deepseek-v4.1-flash' } }, () => Promise.resolve({ kind: 'enter', messages: [] }))
+  assert.deepEqual(registry.getAll(agent), [])
+
+  codeMode.dispose()
+  assert.deepEqual(registry.getAll().map(tool => tool.name), [CODE_MODE_TOOL_NAME].slice(1))
+})
+
+test('the transport forwards one program call and unwraps the settled result', async () => {
+  const agent = { id: 'session-2' }
+  const ctx = fakeHost()
+  let forwarded
+  const runBatch = async input => {
+    forwarded = input
+    return {
+      results: [{ callId: input.calls[0].id, result: { isError: false, value: { logs: ['hi'], sandbox: { mode: 'read-only', denied: false } } } }],
+      additionalContexts: [],
+      concluded: false,
+    }
+  }
+  const codeMode = createCodeMode(ctx, { providers: ['opencode-bridge'], runBatch })
+  assert.ok(codeMode)
+  const registry = ctx.included[0]
+  const transport = registry.getAll().find(tool => tool.name === CODE_MODE_TOOL_NAME)
+  const value = await transport.execute(
+    { code: 'return 1', description: 'Demo program' },
+    { callId: 'call_1', signal: new AbortController().signal, agent, deferContext() {}, concludeTurn() {} },
+  )
+  assert.deepEqual(value, { logs: ['hi'], sandbox: { mode: 'read-only', denied: false } })
+  assert.equal(forwarded.agent, agent)
+  assert.equal(forwarded.calls.length, 1)
+  assert.notEqual(forwarded.calls[0].name, CODE_MODE_TOOL_NAME, 'the forward names the private program entry')
+  assert.deepEqual(JSON.parse(forwarded.calls[0].arguments), { code: 'return 1', description: 'Demo program' })
+})
+
+test('a failing program result surfaces as a thrown transport error', async () => {
+  const agent = { id: 'session-3' }
+  const ctx = fakeHost()
+  const runBatch = async input => ({
+    results: [{ callId: input.calls[0].id, result: { isError: true, error: { message: 'program blew up' }, content: [] } }],
+    additionalContexts: [],
+    concluded: false,
+  })
+  const codeMode = createCodeMode(ctx, { providers: ['opencode-bridge'], runBatch })
+  assert.ok(codeMode)
+  const transport = ctx.included[0].getAll().find(tool => tool.name === CODE_MODE_TOOL_NAME)
+  await assert.rejects(
+    transport.execute({ code: 'throw new Error("x")', description: 'Demo' }, { callId: 'call_2', signal: new AbortController().signal, agent, deferContext() {}, concludeTurn() {} }),
+    /program blew up/,
+  )
+})
+
+test('the transport refuses to run without an Agent to resolve tools for', async () => {
+  const ctx = fakeHost()
+  const codeMode = createCodeMode(ctx, { providers: ['opencode-bridge'] })
+  assert.ok(codeMode)
+  const registry = ctx.included[0]
+  const transport = registry.getAll().find(tool => tool.name === CODE_MODE_TOOL_NAME)
+  await assert.rejects(
+    transport.execute({ code: 'return 1', description: 'Demo' }, { callId: 'call_1', signal: new AbortController().signal, deferContext() {}, concludeTurn() {} }),
+    /needs an Agent/,
+  )
 })

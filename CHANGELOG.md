@@ -6,6 +6,15 @@
 
 ## [未发布]
 
+## [1.4.0] - 2026-12-13
+
+### 变更
+
+- **适配 DSH 0.3.0-rc.1。** Code Mode 改用新的 PTC 工具注册表：`PtcExecutor` 由私有 `PtcToolRegistry` 取代，程序经 `executeToolBatch` 与 `ToolExecutionPipeline` 派发；SDK 声明改由 `renderToolsSdk` 生成。
+- **按 Agent 授予 `execute`。** `register(tool, { when })` 已移除，改为把 `AgentToolRegistry` 纳入 `ctx.tools`，并在 `agent/pre-step` 依据该步骤捕获的模型选择逐 Agent 添加或撤回传输工具；`agent/created` 与加载时已存在的 Agent 同样处理。
+- **图像请求目标跟随新契约。** `ImageRequestTarget.maxBytes` 拆为 `maxImageBytes` 与 `imageTargetBytes`，本路由对两者使用同一份预算。
+- **声明 DSH 版本下限。** `engines.dsh` 为 `>=0.3.0-rc.1`，可选 peer 依赖由 `dsh-tool-executor-ptc` 换为 `dsh-tool-registry-ptc`。
+
 ## [1.3.1] - 2026-12-03
 
 ### 修复

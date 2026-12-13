@@ -318,10 +318,12 @@ export function apply(ctx: Context, config: Config): void {
     ctx.effect(() => () => { void transportHolder.current?.close?.() })
   }
 
-  // Register the Code Mode transport once the host tool registry, prompt service, and PTC
-  // runtime are available. Scoped to the free-model providers; other agents keep native.
+  // Register the Code Mode transport once the host tool registry, prompt service, PTC
+  // runtime, and Agent registry are available. Scoped to the free-model providers; other
+  // agents keep native. `agents` is required because 0.3.0-rc.1 admits the transport per
+  // Agent, so the transport must see the Agents that already exist at load.
   ctx.effect(() => {
-    const fiber = ctx.inject(['tools', 'systemPrompt', 'ptcRuntime'], (scoped) => {
+    const fiber = ctx.inject(['tools', 'systemPrompt', 'ptcRuntime', 'agents'], (scoped) => {
       const handle = createCodeMode(scoped, { providers, logger })
       if (handle) codeModeHolder.current = handle
       return () => { codeModeHolder.current = undefined; handle?.dispose() }

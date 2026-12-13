@@ -175,7 +175,8 @@ test('schema defaults to 300000ms and apply starts exactly one immediate catalog
   assert.equal(f.fetches.length, 1)
   assert.equal(f.registrations.length, 1)
   assert.equal(f.replacements.length, 1)
-  assert.deepEqual(f.injections.map(entry => entry.services), [['settings'], ['connection'], ['sessionProjections'], ['connection'], ['connection'], ['tools', 'systemPrompt', 'ptcRuntime']])
+  // `agents` joins the Code Mode injection because 0.3.0-rc.1 admits the transport per Agent.
+  assert.deepEqual(f.injections.map(entry => entry.services), [['settings'], ['connection'], ['sessionProjections'], ['connection'], ['connection'], ['tools', 'systemPrompt', 'ptcRuntime', 'agents']])
   await f.tick(299_999)
   assert.equal(f.fetches.length, 1)
   await f.tick(1)

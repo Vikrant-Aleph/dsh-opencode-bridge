@@ -21,6 +21,7 @@ Also included:
 - **Automatic model refresh.** Startup reads the cache or uses the bundled snapshot if no usable cache exists. The bridge refreshes the OpenCode V2 catalog every five minutes by default and keeps the last good list if a refresh fails. Discovery does not probe the inference gateway. A listed model may still be unavailable when you call it.
 - **Optional context trimming.** Clears reasoning only from confirmed completed turns, off by default.
 - **Optional egress rotation.** Uses several HTTP(S) or SOCKS proxies in order, trying the next available entry when a connection fails.
+- **Deferred automatic titles.** Automatic session titles are generated after the reply finishes. A failed or cancelled turn keeps the default title; a reply that outlasts the title timeout may get no automatic title.
 
 > [!IMPORTANT]
 > **OpenCode applies usage limits to free models by public IP.** Heavy use from the same IP can cause later requests to be refused, including requests from other users sharing that IP.
@@ -35,7 +36,7 @@ If this version is not yet on npm, download the `.tgz` from [GitHub Releases](ht
 2. Enter:
 
    ```text
-   dsh-opencode-bridge@1.3.1
+   dsh-opencode-bridge@1.4.0
    ```
 
 3. Prefer the official npm registry under **Installation source**; mirrors may lag.
@@ -44,13 +45,13 @@ If this version is not yet on npm, download the `.tgz` from [GitHub Releases](ht
 ### From the command line
 
 ```sh
-dsh plugin --profile desktop add dsh-opencode-bridge@1.3.1
+dsh plugin --profile desktop add dsh-opencode-bridge@1.4.0
 ```
 
 Replace `desktop` with your profile. If `dsh` is not on your `PATH`:
 
 ```sh
-npx @deepseek-ai/dsh plugin --profile desktop add dsh-opencode-bridge@1.3.1
+npx @deepseek-ai/dsh plugin --profile desktop add dsh-opencode-bridge@1.4.0
 ```
 
 Then pick a model under **OpenCode Bridge** in the model picker. If none appears, restart that DSH profile.
@@ -160,6 +161,7 @@ A `FreeUsageLimitError` ends the current run without automatic retries, egress r
 ## Important notes
 
 - **Unofficial project.** Not affiliated with OpenCode or DeepSeek. Upstream protocols, models and free quotas can change; continued availability is not guaranteed.
+- **Code Mode and DSH versions.** DSH 0.2.x runs Code Mode through the optional PTC executor package. DSH 0.3.0 uses the host's PTC tool registry, where the bridge registers `execute` per Agent; only agents using an OpenCode Bridge model see it, and no PTC preset switch is needed. Without PTC support the adapter falls back to direct declaration. Loaded and registered on 0.3.0-rc.1; upstream refusals are still possible.
 - **Third-party processing.** Model requests go to OpenCode's service and, if configured, through your proxy. Do not send content you would not entrust to those parties.
 - **Attachments.** Image input follows each model's declared capability. DSH prepares request versions and applies the image budgets and offload decisions; ordinary files travel as text handles. Image bytes and data URLs never reach the diagnostic logs.
 - **Credentials and logs.** Proxy passwords are stored in plaintext locally. SOCKS authentication is not encrypted by SOCKS itself. Use proxies and networks you trust, do not publish the configuration file, and check logs and screenshots before sharing them.
@@ -196,7 +198,7 @@ Build output is not committed. To install a local build:
 
 ```sh
 pnpm pack
-dsh plugin --profile desktop add ./dsh-opencode-bridge-1.3.1.tgz
+dsh plugin --profile desktop add ./dsh-opencode-bridge-1.4.0.tgz
 ```
 
 </details>
@@ -224,4 +226,3 @@ Every protocol behaviour was established by measuring the official client. The c
 ## License
 
 Licensed under [MIT](LICENSE).
-

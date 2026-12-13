@@ -75,6 +75,23 @@ test('createCodeMode falls back to direct declaration when the host has no PTC r
   assert.equal(handle, undefined)
 })
 
+test('a scoped host without the required registry services never registers the legacy transport', () => {
+  const ctx = {
+    get: name => name === 'ptcRuntime' ? { language: 'typescript', programFormat: 'function-body' } : undefined,
+    on: () => () => {},
+    effect: () => () => {},
+    tools: {
+      // 0.3.0 replaced `register(tool, { when })` with registries included per scope.
+      include: () => () => {},
+      register: () => { throw new Error('the transport must not be registered on a scoped-registry host') },
+      get: () => undefined,
+    },
+    systemPrompt: { getSectionOrder: () => 100 },
+  }
+  const handle = createCodeMode(ctx, { providers: ['opencode-bridge'] })
+  assert.equal(handle, undefined)
+})
+
 test('renderCatalog shows each tool\'s real return type, not a generic placeholder', () => {
   const readDefinition = {
     name: 'read',

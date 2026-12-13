@@ -33,8 +33,10 @@ https://opencode.ai/inference/...
 
 There are two declaration paths. What the model sees is in §2.2; who executes a call is in §5:
 
-- **Direct declaration**: sanitized caller tools go on the wire. Used for non-free routes, or as the fallback when the host has no PTC runtime.
-- **Code Mode**: when a free-model step admits `execute`, the wire declares the anchors, `execute`, and `subagent`/`skill` if the step admits them. The remaining tools go in the SDK in the system prompt. If PTC or `execute` is unavailable, the adapter falls back to direct declaration.
+- **Direct declaration**: sanitized caller tools go on the wire. Used for non-free routes, or as the fallback when the host lacks PTC support or the step does not admit `execute`.
+- **Code Mode**: when a free-model step admits `execute`, the wire declares the anchors, `execute`, and `subagent`/`skill` if the step admits them. The remaining tools go in the SDK in the system prompt. If the PTC runtime or executor package is unavailable, or the step does not admit `execute`, the adapter falls back to direct declaration.
+
+DSH 0.2.x runs `execute` through the optional `@deepseek-ai/dsh-tool-executor-ptc`. DSH 0.3.0 uses `@deepseek-ai/dsh-tool-registry-ptc`: the bridge creates a named `PtcToolRegistry` and includes it through `AgentToolRegistry`, so only Agents using the bridge provider see `execute`. It does not mount a new root registry or replace the host's registry. Without PTC support the adapter falls back to direct declaration. The registration and execution path was verified offline against the 0.3.0-rc.1 host registries.
 
 Other modules:
 
@@ -43,6 +45,7 @@ Other modules:
 | [catalog.ts](src/catalog.ts) | Free-model discovery from the official catalog, TTL + retry (§3). |
 | [opencode-protocol.ts](src/opencode-protocol.ts) | Wire shape of headers, messages, tool declarations, environment instructions (§2). |
 | [code-mode.ts](src/code-mode.ts) | Code Mode catalog rendering and `execute` registration (§2.2, §5). |
+| [title-gate.ts](src/title-gate.ts) | Holds automatic titles until the turn settles, skips failed turns, and releases waits on disposal (§5). |
 | [project-identity.ts](src/project-identity.ts) | Derives `x-opencode-project` from the real directory (§2.1). |
 | [image-input.ts](src/image-input.ts) | Attachment image projection and budgets (§4). |
 | [reasoning-policy.ts](src/reasoning-policy.ts) | Completed-turn reasoning projection for optional trimming (§4). |
@@ -166,9 +169,10 @@ Message mapping (DSH → wire):
 After the model issues a call, execution and permissions stay in DSH; the bridge adds no separate flow.
 
 - Returned calls keep id, name and raw argument bytes; lookup and schema validation are DSH's. The batch is buffered until `finish_reason:tool_calls`; a truncated batch returns `TOOL_BRIDGE_INCOMPLETE` and dispatches nothing.
-- DSH's existing tools handle direct `subagent` and `skill` calls, including model selection, permissions, and result delivery. `execute` borrows the current step's tool set and excludes `subagent`, `skill` and `execute` from nested dispatch without changing the outer tool set or registry.
+- DSH's existing tools handle direct `subagent` and `skill` calls, including model selection, permissions, and result delivery. On 0.2.x, `execute` borrows the current step's tool set; from 0.3.0 it pins bindings from the step's declarations. Both paths exclude `subagent`, `skill` and `execute` from nested dispatch without changing the outer tool set.
 - The adapter drops placeholder calls. In Code Mode, it also drops calls to anchors and other tools not admitted for direct calls, and logs a warning.
-- **Code Mode execution side**: `execute` is an ordinary registered tool whose body delegates to a `PtcExecutor` running `run_code`, reusing DSH's native PTC sandboxed runtime and guarded nested dispatch; nested tool calls still go through DSH permissions and dispatch. DSH's `run_code` is executor-private and unregistrable, so `execute` carries it. Enabled only on free routes admitting `execute`; without a host PTC it falls back to direct declaration. Behavior is closer to DSH's PTC mode. Verified end to end: simple answer, four-step read/write, six-step task with parallel reads and `edit` (`docs/evidence/codemode-complex-test-2026-11-17.json`). Known boundary: the SDK renders parameters as TypeScript types and cannot express numeric caps like `read`'s `limit<=2000`, so the model may guess large, get refused, then correct (same as native PTC rendering).
+- **Code Mode execution side**: on 0.2.x, `execute` is an ordinary registered tool whose body delegates to a `PtcExecutor` running `run_code`, reusing DSH's native PTC sandboxed runtime and guarded nested dispatch. From 0.3.0, `execute` is a named `PtcToolRegistry` entry that the bridge includes through `AgentToolRegistry` for Agents using its provider; bindings are pinned from the host's `ToolStep`. Nested calls go through DSH permissions and dispatch on both paths. The executor package or registry is imported as an optional capability; when it is missing the bridge logs a warning and turns Code Mode off. Enabled only on free routes admitting `execute`; without PTC support it falls back to direct declaration. Verified offline: simple answer, four-step read/write, six-step task with parallel reads and `edit` (`docs/evidence/codemode-complex-test-2026-11-17.json`). Known boundary: the SDK renders parameters as TypeScript types and cannot express numeric caps like `read`'s `limit<=2000`, so the model may guess large, get refused, then correct (same as native PTC rendering).
+- **Automatic titles**: `title-gate` allows an automatic title request only after the turn's `turn/end`. A failed, cancelled, blocked or `max-tokens` turn skips the request and keeps the default title; a manual refresh with no running turn still passes. The title service's own timeout starts when the provider call is created (60 seconds by default here), so a long reply may get no automatic title. A title request that arrives after the turn ended is best-effort and may still send once.
 
 ## 6. Error handling and diagnostics
 
@@ -278,4 +282,3 @@ Every protocol behaviour comes from measuring the official client, not from any 
 | [jasonxu114514/opencode2api](https://github.com/jasonxu114514/opencode2api) | Read only its issues on free quota decaying per egress IP | GPL-3.0 |
 
 opencode2api is GPL-3.0; only its issues were read and no code was used, so its licence does not bind this project; re-evaluate compatibility before ever using its code. This section and the README's matching section are one list; update both together.
-

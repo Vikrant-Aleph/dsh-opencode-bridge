@@ -28,6 +28,7 @@ import { PluginLogger, defaultLogDir, DEFAULT_LOG_MAX_AGE_DAYS, LOG_CLEANUP_INTE
 import { LogService, registerLogAccess } from './log-service.js'
 import { ProxyPool, defaultProxyStorePath, dispatcherFor, clearDispatchers, loadProxyStore } from './proxy-pool.js'
 import { ProxyService, registerProxyAccess } from './proxy-service.js'
+import { createTitleTurnGate } from './title-gate.js'
 
 export { FreeModelCatalog } from './catalog.js'
 export { OpenCodeFreeAdapter } from './adapter.js'
@@ -169,6 +170,10 @@ export function apply(ctx: Context, config: Config): void {
     baseUrl: config.baseUrl,
     logLevel: logger.getLevel(),
   })
+  // DSH starts its title request beside the main one. Hold ours until the turn
+  // settles so a failed reply spends no second request and the fallback title stays.
+  const titleGate = createTitleTurnGate(ctx, logger)
+  if (titleGate !== undefined) ctx.effect(() => () => titleGate.dispose())
 
   const preferences = new ContextPreferencesService(ctx, () => config.trimCompletedReasoning?.get?.() ?? false)
   ctx.effect(() => registerContextAccess(ctx, preferences))
@@ -278,6 +283,9 @@ export function apply(ctx: Context, config: Config): void {
     userAgentAttribution: config.userAgentAttribution,
     tracing: config.tracing,
     codeMode: () => codeModeHolder.current,
+    ...(titleGate === undefined ? {} : {
+      titleTurn: (sessionId: string, signal?: AbortSignal) => titleGate.wait(sessionId, signal),
+    }),
     getAttachments: () => typeof ctx.get === 'function' ? ctx.get('attachments') : undefined,
     getSessionLineage: id => {
       const header = typeof ctx.get === 'function' ? ctx.get('sessions')?.get(id)?.header : undefined
@@ -321,10 +329,17 @@ export function apply(ctx: Context, config: Config): void {
   // Register the Code Mode transport once the host tool registry, prompt service, and PTC
   // runtime are available. Scoped to the free-model providers; other agents keep native.
   ctx.effect(() => {
-    const fiber = ctx.inject(['tools', 'systemPrompt', 'ptcRuntime'], (scoped) => {
+    const registerCodeMode = (scoped: Context) => {
       const handle = createCodeMode(scoped, { providers, logger })
       if (handle) codeModeHolder.current = handle
       return () => { codeModeHolder.current = undefined; handle?.dispose() }
+    }
+    const fiber = ctx.inject(['tools', 'systemPrompt', 'ptcRuntime'], (scoped) => {
+      if (typeof (scoped.tools as { include?: unknown } | undefined)?.include !== 'function') return registerCodeMode(scoped)
+      // A scoped host can publish the tools service before its Agent registry or
+      // working-directory service is active. Tie this contribution to both.
+      const agentFiber = scoped.inject(['agents', 'workingDirectory'], registerCodeMode)
+      return () => { void agentFiber.dispose?.() }
     })
     return () => { void fiber.dispose?.() }
   })

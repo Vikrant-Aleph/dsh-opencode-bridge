@@ -32,7 +32,15 @@ export function resolveImageInputPolicy(input?: Partial<ImageInputPolicy>): Read
 }
 
 export function requestImageTarget(ref: ImageAttachmentRef, policy: ImageInputPolicy): ImageRequestTarget {
-  return { ...requestImageDimensions(ref.width, ref.height, policy.maxPixels), maxBytes: policy.maxImageBytes }
+  // 0.2.x reads `maxBytes`; 0.3.0 renamed it to `maxImageBytes` and added the preferred
+  // `imageTargetBytes`. Provide every field so one build serves either host.
+  const target = {
+    ...requestImageDimensions(ref.width, ref.height, policy.maxPixels),
+    maxBytes: policy.maxImageBytes,
+    maxImageBytes: policy.maxImageBytes,
+    imageTargetBytes: policy.maxImageBytes,
+  }
+  return target as ImageRequestTarget
 }
 
 const TOOL_IMAGE_OMITTED = '[image omitted because this route does not accept images in tool results]'

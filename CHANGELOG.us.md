@@ -6,6 +6,18 @@ Releases are published from `v*` tags, and the notes on the release page are tak
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-14
+
+### Changed
+
+- **Code Mode registers per Agent on DSH 0.3.0.** DSH 0.2.x still runs `execute` through the optional PTC executor package. From 0.3.0 the bridge creates a named program tool in the host's `@deepseek-ai/dsh-tool-registry-ptc` and includes it through `AgentToolRegistry`, so only Agents using an OpenCode Bridge model see it. Other providers are unaffected and no PTC preset switch is needed; the host's existing root registry is not replaced.
+- **Automatic titles wait for the turn to end.** An automatic session title is requested only after the reply finishes. A failed, cancelled, blocked or `max-tokens` turn skips the request and keeps the default title; a manual refresh with no running turn still sends. The title service's 60-second default timeout still starts when the call is created, so a long reply may get no automatic title; a late title request after a failed turn may still send once.
+
+### Fixed
+
+- **A missing optional PTC executor package no longer keeps the whole plugin from loading.** The top-level static import in `code-mode.js` threw `ERR_MODULE_NOT_FOUND` during module evaluation, leaving the plugin at `fiberPhase: null` with no model discovery or LLM adapter registered. The package is now imported as an optional dependency during load; when it is missing the plugin logs a warning and turns Code Mode off while everything else keeps working.
+- **DSH 0.3 image target fields and tool registration signatures are compatible.** Image request targets now carry the old `maxBytes` field and the new `maxImageBytes` and `imageTargetBytes` fields; the legacy tool registration keeps its receiver. A host missing these fields is no longer mistaken for a usable Code Mode path.
+
 ## [1.3.1] - 2026-12-03
 
 ### Fixed
@@ -276,4 +288,3 @@ Configuration keys that no longer exist are ignored, so an existing config keeps
 - First release: gate reproduction, `OpenCodeFreeAdapter`, and the model catalog.
 
 [Unreleased]: https://github.com/Vikrant-Aleph/dsh-opencode-bridge/compare/v1.0.0...HEAD [1.0.0]: https://github.com/Vikrant-Aleph/dsh-opencode-bridge/releases/tag/v1.0.0 [0.5.5]: https://github.com/Vikrant-Aleph/dsh-opencode-bridge/releases/tag/v0.5.5 [0.5.4]: https://github.com/Vikrant-Aleph/dsh-opencode-bridge/releases/tag/v0.5.4 [0.5.3]: https://github.com/Vikrant-Aleph/dsh-opencode-bridge/releases/tag/v0.5.3 [0.5.2]: https://github.com/Vikrant-Aleph/dsh-opencode-bridge/releases/tag/v0.5.2 [0.5.1]: https://github.com/Vikrant-Aleph/dsh-opencode-bridge/releases/tag/v0.5.1 [0.4.1]: https://github.com/Vikrant-Aleph/dsh-opencode-bridge/releases/tag/v0.4.1 [0.3.0]: https://github.com/Vikrant-Aleph/dsh-opencode-bridge/releases/tag/v0.3.0 [0.1.0]: https://github.com/Vikrant-Aleph/dsh-opencode-bridge/releases/tag/v0.1.0
-

@@ -21,6 +21,7 @@
 - **模型自动刷新**：启动时先读缓存，无可用缓存时使用随包快照。默认每 5 分钟刷新 OpenCode V2 目录，失败时保留上一份列表。发现模型时不探测推理网关，目录中列出的模型不保证此刻可用。
 - **可选上下文精简**：只清除已确认成功完成轮次中的思考，默认关闭。
 - **可选出口轮换**：按顺序配置多个 HTTP(S) 或 SOCKS 代理，连接失败时自动尝试下一个可用出口。
+- **自动标题延后**：等本轮回复结束后再生成自动标题。轮次失败或取消时保留默认标题；回复超过标题生成超时时可能没有自动标题。
 
 > [!IMPORTANT]
 > **OpenCode 免费模型有出口 IP 限额。** 同一个公网 IP 使用过多时，后续请求可能被拒绝。共用一个公网 IP 的用户也可能相互影响。
@@ -35,7 +36,7 @@ npm 尚未提供此版本时，可从 [GitHub Releases](https://github.com/Vikra
 2. 输入：
 
    ```text
-   dsh-opencode-bridge@1.3.1
+   dsh-opencode-bridge@1.4.0
    ```
 
 3. **安装源**优先选官方 npm registry；镜像可能滞后。
@@ -44,13 +45,13 @@ npm 尚未提供此版本时，可从 [GitHub Releases](https://github.com/Vikra
 ### 命令行安装
 
 ```sh
-dsh plugin --profile desktop add dsh-opencode-bridge@1.3.1
+dsh plugin --profile desktop add dsh-opencode-bridge@1.4.0
 ```
 
 把 `desktop` 换成你的 profile。若终端里没有 `dsh`：
 
 ```sh
-npx @deepseek-ai/dsh plugin --profile desktop add dsh-opencode-bridge@1.3.1
+npx @deepseek-ai/dsh plugin --profile desktop add dsh-opencode-bridge@1.4.0
 ```
 
 然后在模型选择器里选 **OpenCode Bridge** 下的模型。若没有出现，重启该 DSH profile。
@@ -160,6 +161,7 @@ Node 无法表达官方握手。OpenSSL 自行排列扩展顺序，也不提供�
 ## 重要说明
 
 - **非官方项目。** 与 OpenCode、DeepSeek 均无隶属关系。上游协议、模型与免费额度都可能变化，不保证持续可用。
+- **Code Mode 与 DSH 版本。** DSH 0.2.x 通过可选的 PTC 执行器包运行 Code Mode；DSH 0.3.0 起改用宿主的 PTC 工具注册表，桥接按 Agent 注册 `execute`，只影响使用 OpenCode Bridge 模型的代理，不需要切换 PTC 预设。缺少 PTC 支持时退回直接声明。已在 0.3.0-rc.1 上加载并注册；免费请求仍可能被上游拒绝。
 - **第三方处理。** 模型请求会发送到 OpenCode 的服务；配置代理后会经过你的代理。请勿发送你不愿交给这些第三方的内容。
 - **附件。** 图片输入取决于每个模型声明支持的能力。DSH 负责准备请求版本并执行图片预算与卸载决策；普通文件以文本句柄表示。图片字节与 data URL 不会写入诊断日志。
 - **凭据与日志。** 代理密码以明文保存在本地。SOCKS 自身不加密用户名/密码认证。请使用可信代理与网络，不要公开配置文件，分享日志与截图前先检查敏感信息。
@@ -196,7 +198,7 @@ pnpm test
 
 ```sh
 pnpm pack
-dsh plugin --profile desktop add ./dsh-opencode-bridge-1.3.1.tgz
+dsh plugin --profile desktop add ./dsh-opencode-bridge-1.4.0.tgz
 ```
 
 </details>
@@ -224,4 +226,3 @@ dsh plugin --profile desktop add ./dsh-opencode-bridge-1.3.1.tgz
 ## 许可
 
 基于 [MIT](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/blob/main/LICENSE) 许可。
-

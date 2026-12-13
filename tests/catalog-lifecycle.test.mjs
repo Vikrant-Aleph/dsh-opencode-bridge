@@ -183,6 +183,23 @@ test('schema defaults to 300000ms and apply starts exactly one immediate catalog
   assert.equal(f.replacements.length, 1, 'unchanged snapshot must not invalidate DSH model cache')
 })
 
+test('scoped Code Mode waits for Agent and directory services and disposes the nested injection', async t => {
+  const f = setup(t, { bunTransport: false })
+  const toolsInjection = f.injections.find(({ services }) => services.includes('ptcRuntime'))
+  let disposed = 0
+  const cancel = toolsInjection.callback({
+    tools: { include() {} },
+    inject(services) {
+      assert.deepEqual(services, ['agents', 'workingDirectory'])
+      return { dispose: () => { disposed++ } }
+    },
+    get() { assert.fail('must not attempt Code Mode creation before directory and Agent services are ready') },
+  })
+  assert.equal(disposed, 0)
+  cancel()
+  assert.equal(disposed, 1)
+})
+
 test('apply forwards zero interval: startup still prefetches but no periodic timer remains', async t => {
   const f = setup(t, { modelRefreshIntervalMs: 0 })
   assert.equal(f.catalog.refreshIntervalMs, 0)

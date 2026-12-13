@@ -35,10 +35,16 @@ test('each policy field rejects non-positive, fractional, unsafe and non-number 
   }
 })
 
-test('targets use official geometry, without upscaling, and the configured byte target', () => {
+test('targets use official geometry, without upscaling, and the configured byte targets', () => {
   const policy = resolveImageInputPolicy({ maxPixels: 1000000, maxImageBytes: 123 })
   for (const [width, height] of [[3200, 2400], [1, 99999], [20, 30], [99999, 1]]) {
-    assert.deepEqual(requestImageTarget(ref('a', { width, height }), policy), { ...requestImageDimensions(width, height, policy.maxPixels), maxBytes: 123 })
+    // `maxBytes` is the 0.2.x field; 0.3.0 reads `maxImageBytes` and `imageTargetBytes`.
+    assert.deepEqual(requestImageTarget(ref('a', { width, height }), policy), {
+      ...requestImageDimensions(width, height, policy.maxPixels),
+      maxBytes: 123,
+      maxImageBytes: 123,
+      imageTargetBytes: 123,
+    })
   }
 })
 

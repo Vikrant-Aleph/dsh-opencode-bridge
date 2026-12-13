@@ -117,6 +117,11 @@ export interface AdapterOptions {
    * A getter so the handle can be populated once host services are ready.
    */
   codeMode?: () => CodeModeHandle | undefined
+  /**
+   * Gate for automatic session-title requests. True runs the auxiliary call now;
+   * false skips it without sending. Consulted only for `purpose: 'session-title'`.
+   */
+  titleTurn?: (sessionId: string, signal?: AbortSignal) => Promise<boolean>
 }
 
 const RETRYABLE_CODES = ['RATE_LIMIT', 'EGRESS_COOLING', 'STREAM_CLOSED']
@@ -233,6 +238,18 @@ export class OpenCodeFreeAdapter extends LlmAdapter {
   }
 
   private async *streamWithModel(options: GenerateOptions, snapshot?: FreeModel | null): AsyncIterable<StreamChunk> {
+    if (options.purpose === 'session-title' && this.options.titleTurn !== undefined && options.sessionId !== undefined) {
+      let proceed = true
+      try {
+        proceed = await this.options.titleTurn(String(options.sessionId), options.signal)
+      } catch {
+        // The gate is advisory; a broken gate must not disable titles entirely.
+        proceed = true
+      }
+      if (!proceed) {
+        throw new LlmError('Title generation skipped because the turn did not complete.', 'TITLE_SKIPPED' as BuiltinLlmFailureCode)
+      }
+    }
     let blockIndex = 0
     let open: { index: number; kind: 'text' | 'reasoning'; text: string } | null = null
     let outputStarted = false
@@ -285,13 +302,21 @@ export class OpenCodeFreeAdapter extends LlmAdapter {
       requestId = mintRequestId()
       const admittedTools = options.purpose ? [] : options.tools ?? []
       const codeMode = this.options.codeMode?.()
-      const codeModeActive = codeMode !== undefined && admittedTools.some(tool => tool.name === CODE_MODE_TOOL_NAME)
+      const programTool = codeMode && admittedTools.find(tool => tool.name === CODE_MODE_TOOL_NAME
+        && (codeMode.matchesTransport?.(tool, options.provider) ?? true))
+      // A complete prompt override can suppress the host SDK section while keeping
+      // the captured tool schema. Do not offer or dispatch a program without its SDK.
+      const missingHostSdk = programTool !== undefined && codeMode?.catalogInSystemPrompt === true
+        && !(options.system?.includes(codeMode.instruction) || options.messages.some(message => message.role === 'system'
+          && message.content.some(block => block.type === 'text' && block.text.includes(codeMode.instruction))))
+      const codeModeActive = codeMode !== undefined && programTool !== undefined && !missingHostSdk
       // Reserve the native names before projecting the SDK inventory. An SDK tool
       // such as `sub_agent` must not take the real `subagent` wire name.
       const belongsOnWire = (name: string) => name === CODE_MODE_TOOL_NAME || name === DIRECT_SUBAGENT_TOOL_NAME || name === DIRECT_SKILL_TOOL_NAME
       // The free lane fingerprints the recognized `skill` description; carry the official
       // text so a direct `skill` declaration passes (DSH's own wording is refused).
-      const declaredTools = (codeModeActive ? admittedTools.filter(tool => belongsOnWire(tool.name)) : admittedTools)
+      const declaredTools = (codeModeActive ? admittedTools.filter(tool => belongsOnWire(tool.name))
+        : missingHostSdk ? admittedTools.filter(tool => tool !== programTool) : admittedTools)
         .map(tool => tool.name === DIRECT_SKILL_TOOL_NAME ? { ...tool, description: OFFICIAL_SKILL_DESCRIPTION } : tool)
       const plan = planTools(declaredTools, {
         strict: this.options.toolStrict ?? true,
@@ -328,7 +353,9 @@ export class OpenCodeFreeAdapter extends LlmAdapter {
           },
         }))
         wireTools = [...anchors, ...plan.tools]
-        environment += '\n\n' + codeMode.instruction + '\n\n' + codeMode.renderCatalog(admittedTools.filter(tool => !belongsOnWire(tool.name)))
+        if (!codeMode.catalogInSystemPrompt) {
+          environment += '\n\n' + codeMode.instruction + '\n\n' + codeMode.renderCatalog(admittedTools.filter(tool => !belongsOnWire(tool.name)))
+        }
       }
       const signals = [AbortSignal.timeout(this.options.requestTimeoutMs), options.signal, this.options.lifetimeSignal].filter((value): value is AbortSignal => value !== undefined)
       const signal = AbortSignal.any(signals)
@@ -564,7 +591,7 @@ export class OpenCodeFreeAdapter extends LlmAdapter {
       const dispatchable = wireCalls
         .filter(call => codeModeActive
           ? plan.wireToCaller.has(call.name)
-          : !(plan.readAnchor && call.name === READ_ANCHOR.function.name))
+          : !(missingHostSdk && call.name === CODE_MODE_TOOL_NAME) && !(plan.readAnchor && call.name === READ_ANCHOR.function.name))
         .map(call => {
           const translated = normalizeToolCall(call)
           const callerName = plan.wireToCaller.get(translated.name)

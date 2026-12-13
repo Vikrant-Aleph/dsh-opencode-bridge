@@ -32,8 +32,10 @@ https://opencode.ai/inference/...
 
 工具声明有两条路径，模型看到什么在 §2.2 讲，调用之后谁执行在 §5 讲：
 
-- **直接声明**：把调用方工具净化后直接放上线路。用于非免费路由，或宿主没有 PTC 运行时的回退。
-- **Code Mode**：免费路由当前步骤准入 `execute` 时，线上声明锚点、`execute`，以及本步允许的 `subagent`、`skill`。其余工具列进系统提示的 SDK。宿主没有 PTC 或本步未准入 `execute` 时，仍走直接声明。
+- **直接声明**：把调用方工具净化后直接放上线路。用于非免费路由，或宿主缺少 PTC 能力、本步未准入 `execute` 时的回退。
+- **Code Mode**：免费路由当前步骤准入 `execute` 时，线上声明锚点、`execute`，以及本步允许的 `subagent`、`skill`。其余工具列进系统提示的 SDK。宿主缺少 PTC 运行时或执行器包，或本步未准入 `execute` 时，仍走直接声明。
+
+DSH 0.2.x 通过可选的 `@deepseek-ai/dsh-tool-executor-ptc` 执行 `execute`。DSH 0.3.0 起改用 `@deepseek-ai/dsh-tool-registry-ptc`：桥接创建具名 `PtcToolRegistry`，通过 `AgentToolRegistry` 只向使用桥接 provider 的 Agent 提供 `execute`，不挂载新的根注册表，也不替换宿主的工具注册表。缺少 PTC 支持时退回直接声明。0.3.0-rc.1 的注册与执行路径已用宿主注册表离线验证。
 
 其余模块：
 
@@ -42,6 +44,7 @@ https://opencode.ai/inference/...
 | [catalog.ts](src/catalog.ts) | 免费模型发现：读官方目录，含 TTL 与重试（§3）。 |
 | [opencode-protocol.ts](src/opencode-protocol.ts) | 头、消息、工具声明、环境指令的线上形态（§2）。 |
 | [code-mode.ts](src/code-mode.ts) | Code Mode 的目录渲染与 `execute` 注册（§2.2、§5）。 |
+| [title-gate.ts](src/title-gate.ts) | 自动标题等待轮次结束、失败跳过与生命周期释放（§5）。 |
 | [project-identity.ts](src/project-identity.ts) | 按真实目录推导 `x-opencode-project`（§2.1）。 |
 | [image-input.ts](src/image-input.ts) | 附件图片投影与预算（§4）。 |
 | [reasoning-policy.ts](src/reasoning-policy.ts) | 已完成轮次思考投影，供可选精简（§4）。 |
@@ -165,9 +168,10 @@ https://opencode.ai/inference/...
 模型发起调用后，执行与权限都在 DSH，桥接不另设一套流程。
 
 - 返回的调用保留 id、名称与原始参数字节；查找与 schema 校验由 DSH 负责。整批缓冲至`finish_reason:tool_calls`；被截断的批次返回 `TOOL_BRIDGE_INCOMPLETE`，不派发任何调用。
-- `subagent`、`skill` 的直接调用交给 DSH 原有工具处理，模型选择、权限和结果回传仍由 DSH 管理。`execute` 仅借用当前步骤的工具视图，并从嵌套调用中移除 `subagent`、`skill` 与 `execute`；不修改 DSH 的注册或外层工具集。
+- `subagent`、`skill` 的直接调用交给 DSH 原有工具处理，模型选择、权限和结果回传仍由 DSH 管理。0.2.x 的 `execute` 借用当前步骤工具视图；0.3.0 起由具名 PTC 注册表按步骤声明固定绑定。两条路径都从嵌套调用中移除 `subagent`、`skill` 与 `execute`，不修改宿主外层工具集。
 - 适配器丢弃占位工具调用。在 Code Mode 下，也会丢弃锚点和未准入的直接调用，并记录 `warn`。
-- **Code Mode 的执行侧**：`execute` 是注册的普通工具，执行体委托一个 `PtcExecutor` 实例跑 `run_code`，复用 DSH 原生 PTC 的沙箱运行时与受防护的嵌套分发；嵌套工具调用仍走 DSH 的权限与派发。DSH 的 `run_code`是执行器私有、不可注册，故用 `execute` 承载。仅免费路由且准入 `execute` 时启用；宿主无 PTC 退回直接声明。行为更接近 DSH 的 PTC 模式。已端到端验证简单应答、四步读写、六步含并行与 `edit` 的复杂任务（`docs/evidence/codemode-complex-test-2026-11-17.json`）。已知边界：SDK 以 TypeScript 类型渲染参数，表达不了 `read` 的 `limit<=2000` 数值上限，模型可能先猜大值被拒后改对（与原生 PTC 渲染一致）。
+- **Code Mode 的执行侧**：0.2.x 下 `execute` 是注册的普通工具，执行体委托一个 `PtcExecutor` 实例跑 `run_code`，复用 DSH 原生 PTC 的沙箱运行时与受防护的嵌套分发。0.3.0 起 `execute` 是桥接创建的具名 `PtcToolRegistry` 条目，通过 `AgentToolRegistry` 只加入桥接 provider 的普通 Agent，绑定按宿主 `ToolStep` 固定。两条路径的嵌套工具调用都走 DSH 的权限与派发；执行器包或注册表按可选能力导入，缺失时只记一条 `warn` 并关闭 Code Mode。仅免费路由且准入 `execute` 时启用；宿主没有 PTC 支持时退回直接声明。已离线验证简单应答、四步读写、六步含并行与 `edit` 的复杂任务（`docs/evidence/codemode-complex-test-2026-11-17.json`）。已知边界：SDK 以 TypeScript 类型渲染参数，表达不了 `read` 的 `limit<=2000` 数值上限，模型可能先猜大值被拒后改对（与原生 PTC 渲染一致）。
+- **自动标题**：`title-gate` 等本轮 `turn/end` 完成后才允许自动标题请求发送。失败、取消、阻塞或 `max-tokens` 的轮次跳过标题请求，保留默认标题；没有运行轮次时手动刷新照常放行。标题服务自身的超时从调用创建时开始计时，本机默认 60 秒，长回复可能没有自动标题。标题请求的极端迟到时序按 best-effort 处理，仍可能多发一次请求。
 
 ## 6. 错误处理与诊断
 
@@ -277,4 +281,3 @@ node --test tests/*.test.mjs                            # 全量离线
 | [jasonxu114514/opencode2api](https://github.com/jasonxu114514/opencode2api) | 只读其 issue 中免费额度随出口 IP 衰减的记录 | GPL-3.0 |
 
 opencode2api 是 GPL-3.0；只读过 issue，没有使用其代码，不受该许可约束；以后若引用代码须重新评估兼容性。本节与 README 同名章节是同一份清单，两处必须同时更新。
-

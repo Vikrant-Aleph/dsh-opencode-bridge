@@ -1,7 +1,7 @@
 # T-0008 进度
 
-- 工作区：`D:\project\opencode-free-model-dsh`，`main`，HEAD `1adc9819dbc1cd3692eb81502c8fb8eba717381a`。
-- 候选：C4 / `1.4.0`，未提交。已按用户批准安装到 `desktop`（覆盖 C3）；标题延后实现与测试见 [IMPLEMENTATION-003](IMPLEMENTATION-003.md)，C3 试装历史见 [TEST-001](TEST-001.md)。用户 2026-12-14 授权发布 `1.4.0`。
+- 工作区：`D:\project\opencode-free-model-dsh`，`main`，HEAD `857c972`（`v1.4.0`）。
+- 候选：C4 / `1.4.0` 已提交并推送；已按用户批准安装到 `desktop`（覆盖 C3）。标题延后实现与测试见 [IMPLEMENTATION-003](IMPLEMENTATION-003.md)，C3 试装历史见 [TEST-001](TEST-001.md)。用户 2026-12-14 授权发布 `1.4.0`。
 - 宿主：已于 2026-12-13 更新到 `0.3.0-rc.1`。`app.asar` 不再包含 `dsh-tool-executor-ptc`，改为捆绑 `dsh-tool-registry-ptc`、`dsh-ptc-runtime`。
 - 测试安装：当前 `desktop` 的来源是 `file:D:/project/opencode-free-model-dsh/artifacts/desktop-c4-c634de1a/dsh-opencode-bridge-1.3.1.tgz`（C4，标题延后），插件行已激活；安装前备份见 `C:\Users\Vikrant\.dsh\backups\T-0008-C4-20261213-2306`。C3 试装历史见 [TEST-001](TEST-001.md)。
 
@@ -58,4 +58,11 @@
 
 ## 下一步
 
-REVIEW-003 已结束本轮代码审查循环：R-001、R-003、R-005、R-006、R-008、R-013、R-014、R-015 复核通过；R-010、R-011 按用户接受保留为残余风险；R-012 公开文档已更新为 `1.4.0`，待独立复审；R-002、R-009 仍是最终验收/真实 Desktop 条件。发布步骤：提交候选、打 `v1.4.0` 标签并推送，由 tag 工作流创建 GitHub Release；不发布 npm。候选源码与证据未提交，只能在本工作区或经明确复制交接的目录中读取；其他 worktree 和远程没有这份改动。
+REVIEW-003 已结束本轮代码审查循环：R-001、R-003、R-005、R-006、R-008、R-013、R-014、R-015 复核通过；R-010、R-011 按用户接受保留为残余风险；R-012 公开文档已更新为 `1.4.0`，待独立复审；R-002、R-009 仍是最终验收/真实 Desktop 条件。发布已完成：提交 `857c972`、tag `v1.4.0`、GitHub Release 与资产已核对；不发布 npm。不得据此标记 `ACCEPTED` 或最终验收。
+
+## 发布结果（2026-12-14）
+
+- 发布提交 `857c972`，tag `v1.4.0`，GitHub Release：[v1.4.0](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/releases/tag/v1.4.0)。
+- `Tagged plugin release` 工作流（run 49138341369）成功；`Change checks`（run 49138337077）成功。
+- Release 资产：`dsh-opencode-bridge-1.4.0.tgz`（251,440 字节，SHA-256 `f38ec722c66d083d3037062f52f5185194ca5055f64e0e2eb17fcff824b9750e`）和 `SHA256SUMS`；下载后校验和匹配。
+- 未发布 npm。

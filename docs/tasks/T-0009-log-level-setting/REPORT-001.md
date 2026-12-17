@@ -31,4 +31,10 @@
 
 ## 集成 / 发布
 
-`1.4.1` 以 `main` 上提交和 `v1.4.1` tag 触发 `.github/workflows/release.yml` 的 tag 工作流：构建、测试、打包、校验后创建 GitHub Release 并上传 `.tgz` 与 `SHA256SUMS`。不发布 npm。归档为索引把 T-0009 移入历史区，路径原地不动；实际提交、运行和资产结果见 [PROGRESS](PROGRESS.md) 的发布结果。
+`1.4.1` 以 `main` 上提交和 `v1.4.1` tag 触发 `.github/workflows/release.yml` 的 tag 工作流：构建、测试、打包、校验后创建 GitHub Release 并上传 `.tgz` 与 `SHA256SUMS`。不发布 npm。归档为索引把 T-0009 移入历史区，路径原地不动。
+
+## 发布结果（2026-12-17）
+
+- 发布提交 `2bef4faf2f13d12145d9d957a51674584932deb5` 已推送 `main`；轻量 tag `v1.4.1` 指向同一提交并已推送。GitHub Release [v1.4.1](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/releases/tag/v1.4.1) 已发布，非 draft、非 pre-release。
+- `Change checks`（run 50035293636）成功；`Tagged plugin release`（run 50035353040）的 `build` 与 `publish` 两个 job 均成功，发布资产为 `dsh-opencode-bridge-1.4.1.tgz`（253231 字节，SHA-256 `30b7d6e3ca212112f5931f7f51c250e276720620127085ad410a6c35536afbf9`）和 `SHA256SUMS`。下载资产后用 `release-checksum.mjs --verify` 验证通过；同一归档在 LF 提交树加现有 `lib/` 上通过 `release-check.mjs --tag v1.4.1 --archive-dir`，确认 86 个文件。
+- 未执行 npm publish；npm 发布由用户本人完成。实际运行、下载与边界细节见 [PROGRESS](PROGRESS.md)。

@@ -36,7 +36,7 @@ npm 尚未提供此版本时，可从 [GitHub Releases](https://github.com/Vikra
 2. 输入：
 
    ```text
-   dsh-opencode-bridge@1.4.0
+   dsh-opencode-bridge@1.4.1
    ```
 
 3. **安装源**优先选官方 npm registry；镜像可能滞后。
@@ -45,13 +45,13 @@ npm 尚未提供此版本时，可从 [GitHub Releases](https://github.com/Vikra
 ### 命令行安装
 
 ```sh
-dsh plugin --profile desktop add dsh-opencode-bridge@1.4.0
+dsh plugin --profile desktop add dsh-opencode-bridge@1.4.1
 ```
 
 把 `desktop` 换成你的 profile。若终端里没有 `dsh`：
 
 ```sh
-npx @deepseek-ai/dsh plugin --profile desktop add dsh-opencode-bridge@1.4.0
+npx @deepseek-ai/dsh plugin --profile desktop add dsh-opencode-bridge@1.4.1
 ```
 
 然后在模型选择器里选 **OpenCode Bridge** 下的模型。若没有出现，重启该 DSH profile。
@@ -168,7 +168,7 @@ Node 无法表达官方握手。OpenSSL 自行排列扩展顺序，也不提供�
 
 ## 排查
 
-诊断日志默认保留最近 7 天，最多 5 份、每份 512 KiB。当前文件写满就轮转；份数也达到上限时，删除最旧的一份。可在[插件配置](TECHNICAL.md#7-配置)里调整保留时间、文件大小和份数。
+诊断日志默认保留最近 7 天，最多 5 份、每份 512 KiB。当前文件写满就轮转；份数也达到上限时，删除最旧的一份。可在[插件配置](TECHNICAL.md#7-配置)里调整保留时间、文件大小和份数。在**设置 → OpenCode Bridge → 诊断日志**里选择**日志级别**会立即作用于当前插件实例；成功请求摘要只在 `debug` 级别记录，选择 `off` 会停止记录。这个选择不会写回配置，插件重启后恢复为配置的 `logLevel`。
 
 | 现象 | 处理 |
 |---|---|
@@ -198,7 +198,7 @@ pnpm test
 
 ```sh
 pnpm pack
-dsh plugin --profile desktop add ./dsh-opencode-bridge-1.4.0.tgz
+dsh plugin --profile desktop add ./dsh-opencode-bridge-1.4.1.tgz
 ```
 
 </details>

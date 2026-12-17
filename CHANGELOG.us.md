@@ -6,6 +6,12 @@ Releases are published from `v*` tags, and the notes on the release page are tak
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-17
+
+### Fixed
+
+- **The log-level selector in Settings now changes the level actually used for recording.** Previously it only changed the read filter: the running logger kept its original level, so choosing Debug did not turn debug recording on, and choosing a stricter level did not stop existing debug records. The selector now calls the log service to change the current plugin instance's level and refreshes the list using the level the service reports; the new `off` option pauses recording. The change is not saved to the configuration, and a plugin restart returns to the configured `logLevel`.
+
 ## [1.4.0] - 2026-12-14
 
 ### Changed

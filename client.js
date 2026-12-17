@@ -17,7 +17,8 @@ window.__ModuleLoader__.load({
     const { useState, useEffect, useCallback, useRef } = React;
 
     const NS = 'settings.opencodeFree';
-    const LEVELS = ['debug', 'info', 'warn', 'error'];
+    const LEVELS = ['debug', 'info', 'warn', 'error', 'off'];
+    const isLevel = (value) => LEVELS.includes(value);
     const RPC_CHANNEL = '/api';
     const RPC_NAMESPACE = 'opencode-bridge-logs';
     const PROXY_RPC_NAMESPACE = 'opencode-bridge-proxies';
@@ -44,7 +45,9 @@ window.__ModuleLoader__.load({
       tabProxies: 'Egress rotation (optional)',
       title: 'OpenCode Bridge — Diagnostic Log',
       intro: 'Failed requests include redacted structure summaries. Successful-request summaries require Debug recording. No message text, tool arguments, images or keys are recorded.',
-      level: 'Minimum level shown',
+      level: 'Log level',
+      levelHint: 'Controls the minimum level recorded and shown from now on. Changes apply immediately; after the plugin restarts, the configured logLevel applies again.',
+      levelFailed: 'Could not change the log level.',
       refresh: 'Refresh',
       copy: 'Copy all',
       copied: 'Copied!',
@@ -108,7 +111,9 @@ window.__ModuleLoader__.load({
       tabProxies: '出口代理轮换（可选）',
       title: 'OpenCode Bridge — 诊断日志',
       intro: '失败请求默认附带脱敏结构摘要；成功请求摘要需开启 Debug 写入。不记录消息正文、工具入参、图片或密钥。',
-      level: '显示最低级别',
+      level: '日志级别',
+      levelHint: '控制从现在起记录和显示的最低级别。修改立即生效；插件重启后，重新采用配置的 logLevel。',
+      levelFailed: '修改日志级别失败。',
       refresh: '刷新',
       copy: '复制全部',
       copied: '已复制！',
@@ -306,6 +311,7 @@ window.__ModuleLoader__.load({
       const t = (props && props.t) || LogPanel.t || fallbackT;
       const rpc = (props && props.rpc) || LogPanel.rpc || null;
       const [level, setLevel] = useState('warn');
+      const levelRef = useRef(level);
       const [lines, setLines] = useState([]);
       const [meta, setMeta] = useState(null);
       const [error, setError] = useState('');
@@ -329,8 +335,17 @@ window.__ModuleLoader__.load({
         }
       }, []);
 
+      // The state drives the selector; the ref lets async callbacks read the
+      // latest level without giving `load` a new identity on every change.
+      const applyLevel = useCallback((next) => {
+        if (!isLevel(next) || next === levelRef.current) return false;
+        levelRef.current = next;
+        setLevel(next);
+        return true;
+      }, []);
+
       const load = useCallback(
-        async (silent) => {
+        async (silent, wanted) => {
           if (!silent) setBusy(true);
           setError('');
           try {
@@ -338,26 +353,73 @@ window.__ModuleLoader__.load({
               setError(t('unavailable'));
               return;
             }
-            const result = await rpc.call(RPC_CHANNEL, `${RPC_NAMESPACE}/read`, { level, limit: 800 });
-            if (!result || !result.ok) {
-              setError((result && result.error && result.error.message) || t('unavailable'));
-              return;
+            let asked = isLevel(wanted) ? wanted : levelRef.current;
+            // A read reports the level actually in effect. If another caller
+            // (agent tool, config reload) moved it, adopt that level and read
+            // once more so the visible lines match the filter.
+            for (let attempt = 0; attempt < 2; attempt += 1) {
+              const result = await rpc.call(RPC_CHANNEL, `${RPC_NAMESPACE}/read`, { level: asked, limit: 800 });
+              if (!result || !result.ok) {
+                setError((result && result.error && result.error.message) || t('unavailable'));
+                return;
+              }
+              const value = result.value || {};
+              const actual = isLevel(value.level) ? value.level : asked;
+              if (actual !== asked && attempt === 0) {
+                applyLevel(actual);
+                asked = actual;
+                continue;
+              }
+              setLines(Array.isArray(value.lines) ? value.lines : []);
+              setMeta(value);
+              if (actual !== asked) applyLevel(actual);
+              break;
             }
-            const value = result.value || {};
-            setLines(Array.isArray(value.lines) ? value.lines : []);
-            setMeta(value);
           } catch (e) {
             setError(String(e));
           } finally {
             setBusy(false);
           }
         },
-        [level, rpc, t],
+        [applyLevel, rpc, t],
       );
 
       useEffect(() => {
         load(false);
       }, [load]);
+
+      const changeLevel = useCallback(
+        async (next) => {
+          if (!isLevel(next) || next === levelRef.current || busy) return;
+          setBusy(true);
+          setError('');
+          try {
+            if (!rpc) {
+              setError(t('unavailable'));
+              return;
+            }
+            const result = await rpc.call(RPC_CHANNEL, `${RPC_NAMESPACE}/level`, { level: next });
+            if (!result || !result.ok) {
+              setError((result && result.error && result.error.message) || t('levelFailed'));
+              return;
+            }
+            const applied = result.value && result.value.level;
+            if (!isLevel(applied)) {
+              setError(t('levelFailed'));
+              return;
+            }
+            // Only a confirmed change moves the selector. The follow-up read
+            // runs before busy clears, so level changes cannot interleave.
+            applyLevel(applied);
+            await load(true, applied);
+          } catch (e) {
+            setError(`${t('levelFailed')} ${String(e && e.message ? e.message : e)}`);
+          } finally {
+            setBusy(false);
+          }
+        },
+        [applyLevel, busy, load, rpc, t],
+      );
 
       const copyAll = useCallback(async () => {
         const text = lines.join('\n');
@@ -412,7 +474,9 @@ window.__ModuleLoader__.load({
               {
                 id: 'ocf-log-level',
                 value: level,
-                onChange: (e) => setLevel(e.target.value),
+                onChange: (e) => { changeLevel(e.target.value); },
+                disabled: busy || !rpc,
+                'aria-describedby': 'ocf-log-level-hint',
                 'aria-label': t('level'),
               },
               LEVELS.map((l) => h('option', { key: l, value: l }, l)),
@@ -427,6 +491,7 @@ window.__ModuleLoader__.load({
           h('button', { type: 'button', onClick: clearAll, disabled: busy }, t('clear')),
           copied === 'fail' ? h('span', { className: 'ocf-log-note' }, t('copyFailed')) : null,
         ),
+        h('p', { className: 'ocf-log-note', id: 'ocf-log-level-hint' }, t('levelHint')),
         error ? h('p', { className: 'ocf-log-note', role: 'alert' }, error) : null,
         meta && meta.truncated ? h('p', { className: 'ocf-log-note' }, t('truncatedNote')) : null,
         lines.length

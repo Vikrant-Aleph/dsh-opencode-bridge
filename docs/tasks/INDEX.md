@@ -2,18 +2,21 @@
 
 - 策略：稳定路径、原地归档；任务收尾只移到本索引的历史区，不自动搬目录或加载历史任务。
 - 默认活动任务：无。按用户指示、分支/worktree 与本索引确认目标；有冲突则暂停受影响部分。
-- 下一建议编号：`T-0009`。编号须经索引维护者协调预留；各 worktree 不可独立取最大号加一，集成前复核冲突。编号不复用。
-- 索引维护：主开发 Agent 在本任务工作区负责首次初始化，后续并行变更由指定维护者串行更新。汇总状态从 `TASK.md` 同步；最近同步 2026-12-14。
+- 下一建议编号：`T-0010`。编号须经索引维护者协调预留；各 worktree 不可独立取最大号加一，集成前复核冲突。编号不复用。
+- 索引维护：主开发 Agent 在本任务工作区负责首次初始化，后续并行变更由指定维护者串行更新。汇总状态从 `TASK.md` 同步；最近同步 2026-12-17 18:32（Asia/Singapore）。
 
 ## 活动任务
 
 | ID | 任务 | 类型 | 生命周期 | 集成 / 发布 | 负责角色 |
 |---|---|---|---|---|---|
+| T-0009 | [设置页日志级别不生效](T-0009-log-level-setting/TASK.md) | bugfix | `ACCEPTED` | `NOT_MERGED` / `NOT_RELEASED`（`v1.4.1` 发布准备中） | 主开发 Agent |
 | T-0008 | [DSH 0.3.0-rc.1 兼容](T-0008-dsh-030-compat/TASK.md) | compatibility | `IN_REVIEW` | `MERGED` / `RELEASED`（`v1.4.0`） | 主开发 Agent |
 | T-0007 | [可选 PTC 执行器缺失导致插件加载失败](T-0007-optional-ptc-load/TASK.md) | bugfix | `IN_REVIEW` | `MERGED` / `RELEASED`（`v1.4.0`） | 主开发 Agent |
 | T-0003 | [文档风格优化](T-0003-doc-style-optimization/TASK.md) | docs | `IN_PROGRESS` | `NOT_MERGED` / `NOT_RELEASED` | 主开发 Agent |
 | T-0004 | [README 横幅圆角化](T-0004-readme-banner-rounded-corners/TASK.md) | docs | `ACCEPTED` | `MERGED` / `RELEASED`（GitHub 源码树） | 主开发 Agent |
 | T-0001 | [工程基础与上下文交接](T-0001-engineering-foundation/TASK.md) | governance | `IN_REVIEW` | `MERGED` / `RELEASED`（GitHub 源码树） | 主开发 Agent |
+
+T-0009 状态补充：独立审查 [REVIEW-001](T-0009-log-level-setting/REVIEW-001.md) 已通过（1 项 P3 仍 `OPEN`，不阻断）；已按用户追加授权安装到本机 `desktop` profile 的当前 DSH 客户端，[CHECKPOINT-001](T-0009-log-level-setting/CHECKPOINT-001.md) 记录安装与现场核对；用户 2026-12-17 指令归档、提交、push、发新版，见正式验收 [REPORT-001](T-0009-log-level-setting/REPORT-001.md)，授权 `v1.4.1`，npm publish 由用户自行发布。
 
 ## 历史任务
 

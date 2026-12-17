@@ -36,7 +36,7 @@ If this version is not yet on npm, download the `.tgz` from [GitHub Releases](ht
 2. Enter:
 
    ```text
-   dsh-opencode-bridge@1.4.0
+   dsh-opencode-bridge@1.4.1
    ```
 
 3. Prefer the official npm registry under **Installation source**; mirrors may lag.
@@ -45,13 +45,13 @@ If this version is not yet on npm, download the `.tgz` from [GitHub Releases](ht
 ### From the command line
 
 ```sh
-dsh plugin --profile desktop add dsh-opencode-bridge@1.4.0
+dsh plugin --profile desktop add dsh-opencode-bridge@1.4.1
 ```
 
 Replace `desktop` with your profile. If `dsh` is not on your `PATH`:
 
 ```sh
-npx @deepseek-ai/dsh plugin --profile desktop add dsh-opencode-bridge@1.4.0
+npx @deepseek-ai/dsh plugin --profile desktop add dsh-opencode-bridge@1.4.1
 ```
 
 Then pick a model under **OpenCode Bridge** in the model picker. If none appears, restart that DSH profile.
@@ -168,7 +168,7 @@ A `FreeUsageLimitError` ends the current run without automatic retries, egress r
 
 ## Troubleshooting
 
-Diagnostic logs keep up to seven days of records, in at most five files of 512 KiB each by default. When the active file fills up, it rotates. If all file slots are in use, the oldest file is dropped. You can change the retention period, file size, and file count in the [plugin configuration](TECHNICAL.us.md#7-configuration).
+Diagnostic logs keep up to seven days of records, in at most five files of 512 KiB each by default. When the active file fills up, it rotates. If all file slots are in use, the oldest file is dropped. You can change the retention period, file size, and file count in the [plugin configuration](TECHNICAL.us.md#7-configuration). Choosing **Log level** in **Settings → OpenCode Bridge → Diagnostic log** applies immediately to the current plugin instance. Successful-request summaries are recorded only at `debug`, and `off` stops recording. The choice is not saved to the configuration; a plugin restart returns to the configured `logLevel`.
 
 | Problem | What to try |
 |---|---|
@@ -198,7 +198,7 @@ Build output is not committed. To install a local build:
 
 ```sh
 pnpm pack
-dsh plugin --profile desktop add ./dsh-opencode-bridge-1.4.0.tgz
+dsh plugin --profile desktop add ./dsh-opencode-bridge-1.4.1.tgz
 ```
 
 </details>

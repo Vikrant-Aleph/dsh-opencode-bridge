@@ -200,6 +200,8 @@ Upstream-change table:
 
 **Log rotation**: the logger checks file size before writing. By default, it keeps up to five files including the active one, at up to 512 KiB each, dropping the oldest file first. A cleanup pass runs at startup and once an hour while the plugin is running. It removes records older than seven days by timestamp, preserving newer records in the same file. Oversized files keep only the newest complete lines that fit. If rotation or a disk write fails, the logger buffers failed records in memory rather than growing an oversized file.
 
+**Log level**: `logLevel` sets the starting level and defaults to `warn`. The log-level selector in Settings changes the current plugin instance's runtime level immediately through the log service's `level` operation, then shows the level the service reports. The logger records according to that level, and the panel reads and filters its view with the same level; `off` stops recording. The selection is not saved back to the configuration, so a plugin restart returns to the configured value. If another caller changes the level, such as the `level` action of the `opencode_bridge_log` tool, the next read or Refresh makes the panel adopt the level reported by the service.
+
 **Safety & privacy**: no credentials read beyond the configured `apiKey`; proxy URLs redacted in all logs/UI; image data never logged at any level (test-asserted); no new `exec`/`spawn`.
 
 ## 7. Configuration

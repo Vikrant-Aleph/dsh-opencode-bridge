@@ -3,8 +3,8 @@
   "package": "dsh-opencode-bridge",
   "source": "https://api.npmjs.org/downloads",
   "start": "2026-10-18",
-  "end": "2026-12-19",
-  "totalDownloads": 13722,
+  "end": "2026-12-20",
+  "totalDownloads": 13893,
   "days": [
     {
       "day": "2026-10-18",
@@ -320,6 +320,11 @@
       "day": "2026-12-19",
       "downloads": 180,
       "cumulative": 13722
+    },
+    {
+      "day": "2026-12-20",
+      "downloads": 171,
+      "cumulative": 13893
     }
   ]
 }

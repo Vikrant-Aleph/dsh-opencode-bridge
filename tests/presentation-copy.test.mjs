@@ -44,6 +44,11 @@ test('real client dictionaries name the tab and pane Context trimming in every l
   for (const locale of ['zh', 'ru']) {
     assert.deepEqual(Object.keys(dictionaries[locale]).sort(), Object.keys(dictionaries.en).sort(), `${locale} dictionary keys must match en`)
   }
+  const usedKeys = new Set([...source.matchAll(/\bt\('([^']+)'\)/g)].map((match) => match[1]))
+  for (const locale of Object.keys(dictionaries)) {
+    const missing = [...usedKeys].filter((key) => !Object.hasOwn(dictionaries[locale], key))
+    assert.deepEqual(missing, [], `${locale} dictionary must cover every literal t() key`)
+  }
 })
 test('detailed documentation does not repeat the short-summary no-install parenthesis', () => {
   for (const file of ['README.md', 'README.us.md', 'TECHNICAL.md', 'TECHNICAL.us.md']) {

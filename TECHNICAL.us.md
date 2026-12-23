@@ -180,11 +180,11 @@ After the model issues a call, execution and permissions stay in DSH; the bridge
 - **Usage**: official routes read `usage` from the response or its first choice. DSH counts uncached input, cache reads, and cache writes separately. The bridge subtracts cache counts from the provider's prompt total and only reports a consistent overall total. Reasoning tokens are not counted twice in output.
 - **Free-tier refusal**: 429 + `FreeUsageLimitError` → `FREE_USAGE_LIMIT`. The turn ends without an automatic retry or a retry delay; the raw `Retry-After` stays in diagnostics. The log normally records `free_usage_limit` without inferring quota exhaustion. It still records `endpoint_unavailable` when the upstream returns the exact endpoint-unavailable message.
 - **Wait scope**: new requests inherit no per-model wait; no in-memory model lock, no cooldown files; upgrade clears legacy files.
-- **Transient rate limit**: retries scheduled by DSH (max 2, initial 2s, jitter 0.2); retryable wait capped at 15 min, raw value in diagnostics.
+- **Transient rate limit**: retries scheduled by DSH (max 4, initial 2s, jitter 0.2); retryable wait capped at 15 min, raw value in diagnostics.
 - **Clear cooling**: one RPC synchronously clears pool waits, backoff counters and legacy files; no restart needed.
 - **Cancellation**: caller cancellation or plugin unload ends the wait for headers, SSE, or an HTTP error body. After an early `[DONE]`, the bridge cancels the unread body and releases the JavaScript reader. With `wreq-js@3.3.0`, loopback tests show the connection closing after cancellation once headers have arrived; 3.2.0 did not, which is why the dependency was upgraded. The existing request deadline is unchanged.
 
-Per official v2.3.0 error classification and ModelRetry: quota refusal is not auto-retried; only transient/internal errors use retry waits, capped at 15 min. Official general retry budget is 10; the plugin keeps DSH's 2. What is aligned is quota handling and wait scope, not replacing the host retry loop.
+Per official v2.3.0 error classification and ModelRetry: quota refusal is not auto-retried; only transient/internal errors use retry waits, capped at 15 min. Official general retry budget is 10; the plugin uses 4. What is aligned is quota handling and wait scope, not replacing the host retry loop.
 
 Upstream-change table:
 

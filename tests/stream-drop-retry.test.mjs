@@ -77,7 +77,7 @@ test('retry policy includes transport stream drops without enabling protocol or 
   const { adapter } = fixture(t)
   const policy = adapter.providerRetryPolicy(input.provider)
   assert.equal(policy.mode, 'normal')
-  assert.equal(policy.maxRetries, 2)
+  assert.equal(policy.maxRetries, 4)
   assert.equal(policy.initialDelayMs, 2000)
   assert.equal(policy.maxDelayMs, 900000)
   assert.equal(policy.jitterRatio, 0.2)
@@ -132,14 +132,14 @@ for (const [label, makeResponse, firstCode] of [
   ['before output', beforeOutputDrop, 'STREAM_FAILED'],
   ['after reasoning output', () => afterOutputDrop('reasoning_content'), 'PARTIAL_STREAM_ERROR'],
 ]) {
-  test(`${label} transport drops stop after the normal budget of two retries`, async t => {
+  test(`${label} transport drops stop after the normal budget of four retries`, async t => {
     const f = fixture(t)
     let sent = 0
     t.mock.method(globalThis, 'fetch', async () => { sent++; return makeResponse() })
     const out = await normalContract(f.adapter, f.advance)
-    assert.equal(sent, 3)
-    assert.equal(out.calls, 3)
-    assert.deepEqual(out.delays, [2000, 4000])
+    assert.equal(sent, 5)
+    assert.equal(out.calls, 5)
+    assert.deepEqual(out.delays, [2000, 4000, 8000, 16000])
     assert.equal(out.reason.failure.code, firstCode)
   })
 }
@@ -317,14 +317,14 @@ test('a real fetch transport rejection before headers stays retryable as STREAM_
   assert.ok(f.logs.some(log => log.level === 'warn' && log.args[2]?.code === 'STREAM_FAILED' && log.args[2]?.transportCode === 'ECONNRESET'))
 })
 
-for (const [randomValue, expected] of [[0, [1600, 3200]], [1, [2400, 4800]]]) {
+for (const [randomValue, expected] of [[0, [1600, 3200, 6400, 12800]], [1, [2400, 4800, 9600, 19200]]]) {
   test(`normal contract applies the host jitter formula at random()=${randomValue}`, async t => {
     const f = fixture(t)
     let sent = 0
     t.mock.method(globalThis, 'fetch', async () => { sent++; return rateLimited() })
     const out = await normalContract(f.adapter, f.advance, {}, () => randomValue)
-    assert.equal(sent, 3)
-    assert.equal(out.calls, 3)
+    assert.equal(sent, 5)
+    assert.equal(out.calls, 5)
     assert.deepEqual(out.delays.map(delay => Math.round(delay)), expected)
   })
 }

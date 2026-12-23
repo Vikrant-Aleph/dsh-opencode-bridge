@@ -6,6 +6,12 @@ Releases are published from `v*` tags, and the notes on the release page are tak
 
 ## [Unreleased]
 
+## [1.4.3] - 2026-12-23
+
+### Changed
+
+- **The normal retry budget is now 4 retries instead of 2.** `providerRetryPolicy` remains `normal` with a 2-second initial delay and 0.2 jitter; the retryable wait cap remains 15 minutes. A step now makes at most five requests (one initial request plus four retries). The official general retry budget is 10 retries; this change adjusts the retry count only and does not replace DSH's retry loop.
+
 ## [1.4.2] - 2026-12-23
 
 ### Fixed

@@ -41,7 +41,7 @@ function brokenStream(kind, error) {
     c.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ choices: [{ delta: { [kind]: 'visible' } }] })}\n\n`))
   } }))
 }
-async function normalContract(adapter, advance, extra = {}) {
+async function normalContract(adapter, advance, extra = {}, random = () => 0.5) {
   const policy = adapter.providerRetryPolicy(input.provider)
   const delays = []
   let calls = 0
@@ -51,7 +51,11 @@ async function normalContract(adapter, advance, extra = {}) {
     if (reason.kind !== 'error' || !policy.retryableCodes.includes(reason.failure.code) || delays.length >= policy.maxRetries) return { reason, calls, delays }
     const hint = reason.failure.providerRetryAfterMs
     if (hint > policy.maxDelayMs) return { reason, calls, delays }
-    const wait = hint > 0 ? hint : Math.min(policy.initialDelayMs * 2 ** delays.length, policy.maxDelayMs)
+    const retry = delays.length + 1
+    const exponential = Math.min(policy.initialDelayMs * 2 ** Math.min(retry - 1, 1024), policy.maxDelayMs)
+    const jitter = 1 - policy.jitterRatio + 2 * policy.jitterRatio * random()
+    const localWait = Math.min(exponential * jitter, policy.maxDelayMs)
+    const wait = hint > 0 ? hint : localWait
     delays.push(wait)
     advance(wait) // controlled clock, no sleep/timer/network
   }
@@ -59,14 +63,14 @@ async function normalContract(adapter, advance, extra = {}) {
 
 test('adapter supplies exact bounded normal policy and excludes replay-prone errors', t => {
   const { adapter } = fixture(t)
-  assert.deepEqual(adapter.providerRetryPolicy(input.provider), { mode: 'normal', maxRetries: 2, retryableCodes: ['RATE_LIMIT', 'EGRESS_COOLING', 'STREAM_CLOSED', 'STREAM_FAILED', 'PARTIAL_STREAM_ERROR'], initialDelayMs: 2000, maxDelayMs: 900000, jitterRatio: .2 })
+  assert.deepEqual(adapter.providerRetryPolicy(input.provider), { mode: 'normal', maxRetries: 4, retryableCodes: ['RATE_LIMIT', 'EGRESS_COOLING', 'STREAM_CLOSED', 'STREAM_FAILED', 'PARTIAL_STREAM_ERROR'], initialDelayMs: 2000, maxDelayMs: 900000, jitterRatio: .2 })
   for (const code of ['TIMEOUT', 'TRANSPORT', 'PROVIDER_STREAM_ERROR', 'TOOL_BRIDGE_REJECTED', 'TOOL_BRIDGE_INCOMPLETE', 'ABORTED']) assert.equal(adapter.providerRetryPolicy(input.provider).retryableCodes.includes(code), false)
 })
-test('normal contract simulation stops after two retries, without plugin timers', async t => {
+test('normal contract simulation stops after four retries, without plugin timers', async t => {
   const f = fixture(t); let sent = 0
   t.mock.method(globalThis, 'fetch', async () => { sent++; return rejected() })
   const out = await normalContract(f.adapter, f.advance)
-  assert.equal(sent, 3); assert.equal(out.calls, 3); assert.deepEqual(out.delays, [2000, 4000])
+  assert.equal(sent, 5); assert.equal(out.calls, 5); assert.deepEqual(out.delays, [2000, 4000, 8000, 16000])
 })
 for (const [label, body, count, kind] of [
   ['empty official stream', 'data: [DONE]\n\n', 2, 'stop'],
@@ -132,13 +136,13 @@ test('a recovered official attempt keeps confirmed tool history without replayin
   }
 })
 
-test('normal contract caps official partial stream recovery at two retries', async t => {
+test('normal contract caps official partial stream recovery at four retries', async t => {
   const f = fixture(t, { recipe: { ...recipe, baseUrl: 'https://opencode.ai/inference/openai/v1' } })
   t.mock.method(globalThis, 'fetch', async () => new Response('data: {"choices":[{"delta":{"content":"partial"}}]}\n\n'))
   const out = await normalContract(f.adapter, f.advance)
   assert.equal(out.reason.failure.code, 'STREAM_CLOSED')
-  assert.equal(out.calls, 3)
-  assert.deepEqual(out.delays, [2000, 4000])
+  assert.equal(out.calls, 5)
+  assert.deepEqual(out.delays, [2000, 4000, 8000, 16000])
 })
 
 test('normal contract simulation uses server wait verbatim, not jitter', async t => {
@@ -151,7 +155,7 @@ test('provider hints use the official fifteen-minute ceiling within the bounded 
   const f = fixture(t); let sent = 0
   t.mock.method(globalThis, 'fetch', async () => { sent++; return rejected('RateLimitError', 'Too many requests', { 'retry-after': '3600' }) })
   const out = await normalContract(f.adapter, f.advance)
-  assert.deepEqual(out.delays, [900000, 900000]); assert.equal(sent, 3); assert.equal(out.reason.failure.providerRetryAfterMs, 900000)
+  assert.deepEqual(out.delays, [900000, 900000, 900000, 900000]); assert.equal(sent, 5); assert.equal(out.reason.failure.providerRetryAfterMs, 900000)
   assert.ok(f.logs.some(log => log.args[2]?.serverRetryAfterMs === 3600000))
 })
 test('all-cold pool refuses network and dispatchers with remaining deadline', async () => {

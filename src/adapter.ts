@@ -199,7 +199,7 @@ export class OpenCodeFreeAdapter extends LlmAdapter {
   /** DSH owns the attempt boundary and retry budget; only classified failures are eligible. */
   override providerRetryPolicy(_provider: string): ResolvedRetryPolicy {
     return resolveRetryPolicy({
-      mode: 'normal', maxRetries: 2,
+      mode: 'normal', maxRetries: 4,
       retryableCodes: RETRYABLE_CODES,
       backoff: { initialDelayMs: 2000, maxDelayMs: MAX_PROVIDER_RETRY_AFTER_MS, jitterRatio: 0.2 },
     }, 'opencode-bridge retry policy')

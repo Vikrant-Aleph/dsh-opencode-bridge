@@ -3,13 +3,13 @@
 - 策略：稳定路径、原地归档；任务收尾只移到本索引的历史区，不自动搬目录或加载历史任务。
 - 默认活动任务：无。按用户指示、分支/worktree 与本索引确认目标；有冲突则暂停受影响部分。
 - 下一建议编号：`T-0013`。编号须经索引维护者协调预留；各 worktree 不可独立取最大号加一，集成前复核冲突。编号不复用。
-- 索引维护：主开发 Agent 在本任务工作区负责首次初始化，后续并行变更由指定维护者串行更新。汇总状态从 `TASK.md` 同步；最近同步 2026-12-23 23:03（Asia/Singapore）。
+- 索引维护：主开发 Agent 在本任务工作区负责首次初始化，后续并行变更由指定维护者串行更新。汇总状态从 `TASK.md` 同步；最近同步 2026-12-23 23:13（Asia/Singapore）。
 
 ## 活动任务
 
 | ID | 任务 | 类型 | 生命周期 | 集成 / 发布 | 负责角色 |
 |---|---|---|---|---|---|
-| T-0012 | [更新对外简介与 README 章节顺序](T-0012-copy-and-readme-order/TASK.md) | docs | `IN_REVIEW` | `NOT_MERGED` / `NOT_RELEASED` | 主开发 Agent |
+| T-0012 | [更新对外简介与 README 章节顺序](T-0012-copy-and-readme-order/TASK.md) | docs | `IN_REVIEW` | `MERGED` / `NOT_RELEASED` | 主开发 Agent |
 | T-0008 | [DSH 0.3.0-rc.1 兼容](T-0008-dsh-030-compat/TASK.md) | compatibility | `IN_REVIEW` | `MERGED` / `RELEASED`（`v1.4.0`） | 主开发 Agent |
 | T-0007 | [可选 PTC 执行器缺失导致插件加载失败](T-0007-optional-ptc-load/TASK.md) | bugfix | `IN_REVIEW` | `MERGED` / `RELEASED`（`v1.4.0`） | 主开发 Agent |
 | T-0003 | [文档风格优化](T-0003-doc-style-optimization/TASK.md) | docs | `IN_PROGRESS` | `NOT_MERGED` / `NOT_RELEASED` | 主开发 Agent |

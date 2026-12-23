@@ -27,3 +27,10 @@
 ## 集成 / 发布
 
 按仓库的 tag 发布流程提交 `main` 并推送轻量标签 `v1.4.2`：标签触发 `.github/workflows/release.yml`，从锁定依赖重新安装，执行类型检查、构建、离线测试、打包和发布校验，然后创建 GitHub Release 并上传 `.tgz` 与 `SHA256SUMS`。仓库当前发布流程不发布 npm。归档保持任务目录原位，只把索引条目移入历史区。
+
+## 发布结果（2026-12-23）
+
+- 发布提交 `88e663529494b43114347d10c0e40824cd75b6de` 已推送 `main`；轻量标签 `v1.4.2` 指向同一提交并已推送。GitHub Release [v1.4.2](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/releases/tag/v1.4.2)（id `494482473`）已发布，非 draft、非 pre-release，发布时间 `2026-12-23T11:34:50Z`。
+- `Change checks`（run [51321979634](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/actions/runs/51321979634)）成功；`Tagged plugin release`（run [51322024857](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/actions/runs/51322024857)）的 `build` 与 `publish` 两个 job 均成功。发布资产为 `dsh-opencode-bridge-1.4.2.tgz`（255603 字节，SHA-256 `223ead10cf83462d744440c9f34545e56a650c7b7067a8ff60e3d49e5a59a17c`）和 `SHA256SUMS`（96 字节，SHA-256 `c21041abcc93b756b66bb5b77820fed944b548e06b545fea5f1e994ecc925a8a`）。
+- 下载两件资产后，SHA-256 与 GitHub Release digest、`SHA256SUMS` 一致，`node scripts/release-checksum.mjs <下载目录> --verify` 退出 0。以提交 `88e6635` 的 LF 树和归档内 `lib/` 运行 `node scripts/release-check.mjs --tag v1.4.2 --root <树> --archive-dir <下载目录>`，得到 `Release validated: v1.4.2 (86 files)`，退出 0。Windows 工作区换行副本的初次比较仅因 `client.js` CRLF 对 LF 不一致；改用提交的 LF 树后通过，没有替换或修改发布资产。
+- 未执行 npm publish；没有安装到当前 DSH profile。真实 DSH 宿主轮次等未验证边界仍按上文保留。

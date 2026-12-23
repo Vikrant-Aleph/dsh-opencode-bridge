@@ -1,6 +1,6 @@
 # PROGRESS T-0010
 
-- 更新时间：2026-12-23（Asia/Singapore；复审后验收与 `v1.4.2` 发布）。主开发 Agent 负责调查、实现、测试、记录、验收与发布；工作区 `D:\project\opencode-free-model-dsh`，分支 `main`，发布前 HEAD `a066ee7de30337e3ffbd9dbed13bed42138cad6a`。当前生命周期 `ACCEPTED`，集成 / 发布 `NOT_MERGED` / `NOT_RELEASED`（`v1.4.2` 候选）。
+- 更新时间：2026-12-23（Asia/Singapore；复审后验收、`v1.4.2` 发布并归档）。主开发 Agent 负责调查、实现、测试、记录、验收与发布；工作区 `D:\project\opencode-free-model-dsh`，分支 `main`，发布前 HEAD `a066ee7de30337e3ffbd9dbed13bed42138cad6a`，发布提交 `88e663529494b43114347d10c0e40824cd75b6de`。当前生命周期 `DONE`（原地归档），集成 / 发布 `MERGED` / `RELEASED`（`v1.4.2`）。
 - 工作区范围：开始时 `git status --short` 仅有用户原有 ` M AGENTS.md`（+1 行）；本任务未改该文件。当前候选 C2 处理 [REVIEW-001](REVIEW-001.md) R-001/R-002，文件与指纹见 [IMPLEMENTATION-002](IMPLEMENTATION-002.md)；C1 历史见 [IMPLEMENTATION-001](IMPLEMENTATION-001.md)。任务记录在 `docs/tasks/T-0010-stream-drop-retry/` 和 [INDEX](../INDEX.md)，不纳入业务候选指纹。
 - 外部操作：无外部网络探针、真实模型、凭据、profile 安装或发布。仅读取公开 issue 页面、仓库文件、安装的 DSH `0.3.0-rc.4` 源码和本机 127.0.0.1 HTTP 回环；回环仅使用合成 SSE。
 
@@ -53,3 +53,11 @@
 - 隔离验证：`%TEMP%\t0010-release-1.4.2` 从当前工作区复制源码并复用已装依赖；`tsc --noEmit`、隔离 `tsc` 构建 exit 0；全量 `tests/*.test.mjs` 616 项中 615 pass、0 fail、1 项既有可选夹具跳过，exit 0。
 - 发布元数据：`node scripts/release-check.mjs --tag v1.4.2` → `Release validated: v1.4.2`；`release-notes.mjs 1.4.2` 生成双语正文，exit 0；`git diff --check` exit 0（仅行尾提示）。
 - 本地候选包：`npm pack --pack-destination release-assets --json` exit 0；`release-check.mjs --tag v1.4.2 --root <隔离目录> --archive-dir <assets>` → `Release validated: v1.4.2 (86 files)`；生成并 `--verify` 复验 `SHA256SUMS`，均 exit 0。
+
+## v1.4.2 发布结果（2026-12-23）
+
+- 发布提交 `88e663529494b43114347d10c0e40824cd75b6de` 已推送 `main`；轻量 tag `v1.4.2` 指向同一提交并已推送。`main` 在发布前包含独立保留的用户 `AGENTS.md` 改动提交 `db51930`，未改其内容；发布提交纳入 T-0010 代码、测试、版本针、任务与验收记录。
+- GitHub `Change checks` run [51321979634](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/actions/runs/51321979634) 成功；`Tagged plugin release` run [51322024857](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/actions/runs/51322024857) 成功，`build`、`publish` job 均 completed/success。
+- GitHub Release [v1.4.2](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/releases/tag/v1.4.2)（id `494482473`）已发布，`draft=false`、`prerelease=false`，发布时间 `2026-12-23T11:34:50Z`，目标提交为 `88e6635`。
+- 发布资产：`dsh-opencode-bridge-1.4.2.tgz`（255603 字节，SHA-256 `223ead10cf83462d744440c9f34545e56a650c7b7067a8ff60e3d49e5a59a17c`）与 `SHA256SUMS`（96 字节，SHA-256 `c21041abcc93b756b66bb5b77820fed944b548e06b545fea5f1e994ecc925a8a`）。下载后 `release-checksum.mjs --verify` exit 0，提交 LF 树配归档 `lib/` 的 `release-check --archive-dir` 得到 `Release validated: v1.4.2 (86 files)`、exit 0；工作区 CRLF 副本的首轮 `client.js` 字节差异未改动发布资产。
+- 任务已原地归档，索引移入历史区；TASK 标 `DONE`、`MERGED` / `RELEASED`。未发布 npm，未安装本地 profile；真实 DSH 宿主轮次等剩余风险保留。本段记录在已发布 tag 之后提交，不改写 tag 或 Release。

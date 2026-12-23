@@ -9,7 +9,6 @@
 
 | ID | 任务 | 类型 | 生命周期 | 集成 / 发布 | 负责角色 |
 |---|---|---|---|---|---|
-| T-0011 | [普通重试预算调整为四次](T-0011-retry-budget-four/TASK.md) | tuning | `ACCEPTED` | `NOT_MERGED` / `NOT_RELEASED`（`v1.4.3` 发布准备中） | 主开发 Agent |
 | T-0008 | [DSH 0.3.0-rc.1 兼容](T-0008-dsh-030-compat/TASK.md) | compatibility | `IN_REVIEW` | `MERGED` / `RELEASED`（`v1.4.0`） | 主开发 Agent |
 | T-0007 | [可选 PTC 执行器缺失导致插件加载失败](T-0007-optional-ptc-load/TASK.md) | bugfix | `IN_REVIEW` | `MERGED` / `RELEASED`（`v1.4.0`） | 主开发 Agent |
 | T-0003 | [文档风格优化](T-0003-doc-style-optimization/TASK.md) | docs | `IN_PROGRESS` | `NOT_MERGED` / `NOT_RELEASED` | 主开发 Agent |
@@ -20,6 +19,7 @@
 
 | ID | 任务 | 类型 | 生命周期 | 集成 / 发布 | 负责角色 |
 |---|---|---|---|---|---|
+| T-0011 | [普通重试预算调整为四次](T-0011-retry-budget-four/TASK.md) | tuning | `DONE` | `MERGED` / `RELEASED`（`v1.4.3`） | 主开发 Agent |
 | T-0010 | [传输断流在输出前后按原预算重试](T-0010-stream-drop-retry/TASK.md) | bugfix | `DONE` | `MERGED` / `RELEASED`（`v1.4.2`） | 主开发 Agent |
 | T-0009 | [设置页日志级别不生效](T-0009-log-level-setting/TASK.md) | bugfix | `DONE` | `MERGED` / `RELEASED`（`v1.4.1`） | 主开发 Agent |
 | T-0005 | [SSE 提前结束被误判为成功](T-0005-sse-premature-eof/TASK.md) | bugfix | `DONE` | `MERGED` / `RELEASED`（`v1.3.1`） | 主开发 Agent |

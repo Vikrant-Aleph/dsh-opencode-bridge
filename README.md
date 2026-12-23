@@ -58,6 +58,12 @@ npx @deepseek-ai/dsh plugin --profile desktop add dsh-opencode-bridge@1.4.3
 
 日常使用无需 API Key，也无需手改配置文件。模型列表变化会通知选择器重新读取，无需重启插件。刷新间隔等完整配置见[配置参考](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/blob/main/TECHNICAL.md#7-%E9%85%8D%E7%BD%AE)。
 
+## 累计下载量
+
+![npm 累计下载量：从首次发布到最新统计日](https://raw.githubusercontent.com/Vikrant-Aleph/dsh-opencode-bridge/generated-data/npm-downloads/downloads.svg)
+
+根据 [npm 官方逐日下载量统计](https://github.com/npm/registry/blob/main/docs/download-counts.md)，展示首次发布以来的累计下载量。统计截止日期见图。
+
 ## OpenCode 如何判定客户端
 
 以下结论全部来自实测：单变量、同一运行时、对真实网关验证。
@@ -204,12 +210,6 @@ dsh plugin --profile desktop add ./dsh-opencode-bridge-1.4.3.tgz
 </details>
 
 [技术文档](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/blob/main/TECHNICAL.md)（[English](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/blob/main/TECHNICAL.us.md)）涵盖线上协议、模块结构、完整配置、测试与维护规则。
-
-## 累计下载量
-
-![npm 累计下载量：从首次发布到最新统计日](https://raw.githubusercontent.com/Vikrant-Aleph/dsh-opencode-bridge/generated-data/npm-downloads/downloads.svg)
-
-根据 [npm 官方逐日下载量统计](https://github.com/npm/registry/blob/main/docs/download-counts.md)，展示首次发布以来的累计下载量。统计截止日期见图。
 
 ## 参考与致谢
 

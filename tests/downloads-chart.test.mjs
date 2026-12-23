@@ -169,6 +169,21 @@ test('checked-in history and both generated charts agree', () => {
   }
 })
 
+test('both READMEs show cumulative downloads before client identification', () => {
+  const root = new URL('../', import.meta.url)
+  for (const [file, downloads, identification] of [
+    ['README.md', '## 累计下载量', '## OpenCode 如何判定客户端'],
+    ['README.us.md', '## Cumulative downloads', '## How OpenCode identifies a client'],
+  ]) {
+    const readme = readFileSync(new URL(file, root), 'utf8')
+    const downloadIndex = readme.indexOf(downloads)
+    const identificationIndex = readme.indexOf(identification)
+    assert.ok(downloadIndex >= 0, `${file} needs the downloads section`)
+    assert.ok(identificationIndex >= 0, `${file} needs the client identification section`)
+    assert.ok(downloadIndex < identificationIndex, `${file} must show cumulative downloads first`)
+  }
+})
+
 test('daily workflow uses pinned actions, no dependency installation and a narrow commit', () => {
   const workflow = parse(readFileSync(new URL('../.github/workflows/downloads.yml', import.meta.url), 'utf8'))
   assert.equal(workflow.on.schedule[0].cron, '27 2 * * *')

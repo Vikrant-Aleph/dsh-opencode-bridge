@@ -5,23 +5,17 @@ import vm from 'node:vm'
 const root = new URL('../', import.meta.url)
 const json = file => JSON.parse(fs.readFileSync(new URL(file, root), 'utf8'))
 
-test('all package display summaries include optional completed-turn context trimming', () => {
+test('package display summaries use the bilingual official description', () => {
   const pkg = json('package.json'), en = json('locale/en.json').meta, zh = json('locale/zh.json').meta
   // npm uses the manifest description; DSH keeps its separate localized copy.
-  assert.match(pkg.description, /^在 DSH 中使用 OpenCode 免费模型/)
-  assert.match(pkg.description, /无需安装 OpenCode，也无需账号或 API Key/)
-  assert.match(pkg.description, /可选精简已完成轮次的思考内容/)
-  assert.match(en.description, /optional context trimming of completed-turn reasoning/)
-  assert.match(zh.description, /可选的上下文精简（精简已完成轮次思考）/)
-  // The tool bridge and the offline audit were removed in 1.0.0 and must not be advertised.
-  assert.doesNotMatch(en.description, /tool bridge|auditing/i)
-  assert.doesNotMatch(zh.description, /工具桥|审计/)
-  assert.match(en.description, /without an account or API key/i)
-  assert.match(zh.description, /无需账号或 API Key/)
-  assert.match(en.description, /free models in DSH \(no OpenCode installation required\)/)
-  assert.match(zh.description, /使用 OpenCode 免费模型（不用安装opencode）/)
-  assert.doesNotMatch(en.description, /image|vision/i)
-  assert.doesNotMatch(zh.description, /图片|图像|视觉/)
+  assert.equal(zh.description, '通过伪装官方客户端协议，无需 API Key 在 DeepSeek Harness 中使用 OpenCode 免费模型。')
+  assert.equal(en.description, 'Use free OpenCode models in DeepSeek Harness without an API key by emulating the official client protocol.')
+  assert.equal(pkg.description, `${zh.description} | ${en.description}`)
+  for (const description of [pkg.description, en.description, zh.description]) {
+    // The tool bridge and the offline audit were removed in 1.0.0 and must not be advertised.
+    assert.doesNotMatch(description, /tool bridge|auditing|工具桥|审计/i)
+    assert.doesNotMatch(description, /image|vision|图片|图像|视觉/i)
+  }
 })
 test('real client dictionaries name the tab and pane Context trimming in both locales', () => {
   let spec, dictionaries

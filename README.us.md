@@ -58,6 +58,12 @@ Then pick a model under **OpenCode Bridge** in the model picker. If none appears
 
 No API key or hand-edited configuration is needed. Model-list changes reach the picker without restarting the plugin. Refresh intervals and the rest of the configuration are in the [configuration reference](TECHNICAL.us.md#7-configuration).
 
+## Cumulative downloads
+
+![Cumulative npm downloads from the first release through the latest statistics day](https://raw.githubusercontent.com/Vikrant-Aleph/dsh-opencode-bridge/generated-data/npm-downloads/downloads.us.svg)
+
+Includes the full history since the first release, summed from [npm's official daily statistics](https://github.com/npm/registry/blob/main/docs/download-counts.md) and updated automatically each day. The chart shows its cutoff date.
+
 ## How OpenCode identifies a client
 
 Everything below was measured one variable at a time, from a single runtime, against the real gateway.
@@ -204,12 +210,6 @@ dsh plugin --profile desktop add ./dsh-opencode-bridge-1.4.3.tgz
 </details>
 
 [Technical documentation](TECHNICAL.us.md) ([中文](TECHNICAL.md)) covers the wire protocol, module layout, full configuration, testing and maintenance rules.
-
-## Cumulative downloads
-
-![Cumulative npm downloads from the first release through the latest statistics day](https://raw.githubusercontent.com/Vikrant-Aleph/dsh-opencode-bridge/generated-data/npm-downloads/downloads.us.svg)
-
-Includes the full history since the first release, summed from [npm's official daily statistics](https://github.com/npm/registry/blob/main/docs/download-counts.md) and updated automatically each day. The chart shows its cutoff date.
 
 ## References and credits
 

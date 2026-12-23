@@ -6,6 +6,12 @@ Releases are published from `v*` tags, and the notes on the release page are tak
 
 ## [Unreleased]
 
+## [1.4.2] - 2026-12-23
+
+### Fixed
+
+- **DSH now retries a model step within the existing budget when an upstream stream is interrupted by a transport error before or after output starts.** `STREAM_FAILED` and, after partial output, `PARTIAL_STREAM_ERROR` are now in the retryable-code set; `maxRetries` remains 2. Only an unclassified failure at the transport or response-read boundary enters the new retry surface; other local failures in tool preparation or caller callbacks keep the non-retryable `UNKNOWN`. Content filtering, malformed or conflicting terminal frames, incomplete tool batches and cancellation are not retried. Once a tool-call block starts, an unclassified transport-boundary stream failure uses the non-retryable `TOOL_BRIDGE_INCOMPLETE`. Protocol failures after output keep `PROVIDER_STREAM_ERROR` instead of being reported as `PARTIAL_STREAM_ERROR`.
+
 ## [1.4.1] - 2026-12-17
 
 ### Fixed

@@ -59,8 +59,8 @@ async function normalContract(adapter, advance, extra = {}) {
 
 test('adapter supplies exact bounded normal policy and excludes replay-prone errors', t => {
   const { adapter } = fixture(t)
-  assert.deepEqual(adapter.providerRetryPolicy(input.provider), { mode: 'normal', maxRetries: 2, retryableCodes: ['RATE_LIMIT', 'EGRESS_COOLING', 'STREAM_CLOSED'], initialDelayMs: 2000, maxDelayMs: 900000, jitterRatio: .2 })
-  for (const code of ['TIMEOUT', 'TRANSPORT', 'PARTIAL_STREAM_ERROR', 'PROVIDER_STREAM_ERROR', 'STREAM_FAILED', 'TOOL_BRIDGE_REJECTED', 'TOOL_BRIDGE_INCOMPLETE', 'ABORTED']) assert.equal(adapter.providerRetryPolicy(input.provider).retryableCodes.includes(code), false)
+  assert.deepEqual(adapter.providerRetryPolicy(input.provider), { mode: 'normal', maxRetries: 2, retryableCodes: ['RATE_LIMIT', 'EGRESS_COOLING', 'STREAM_CLOSED', 'STREAM_FAILED', 'PARTIAL_STREAM_ERROR'], initialDelayMs: 2000, maxDelayMs: 900000, jitterRatio: .2 })
+  for (const code of ['TIMEOUT', 'TRANSPORT', 'PROVIDER_STREAM_ERROR', 'TOOL_BRIDGE_REJECTED', 'TOOL_BRIDGE_INCOMPLETE', 'ABORTED']) assert.equal(adapter.providerRetryPolicy(input.provider).retryableCodes.includes(code), false)
 })
 test('normal contract simulation stops after two retries, without plugin timers', async t => {
   const f = fixture(t); let sent = 0
@@ -242,10 +242,10 @@ for (const kind of ['content', 'reasoning_content']) for (const code of ['TIMEOU
     const f = fixture(t)
     t.mock.method(globalThis, 'fetch', async () => brokenStream(kind, new LlmError('SECRET_STREAM', code)))
     const chunks = await collect(f.adapter)
-    assert.equal(terminal(chunks).failure.code, 'PARTIAL_STREAM_ERROR')
+    assert.equal(terminal(chunks).failure.code, code)
     assert.equal(chunks.filter(c => c.type === 'block-end').length, 1)
     assert.equal(f.adapter.providerRetryPolicy(input.provider).retryableCodes.includes(terminal(chunks).failure.code), false)
-    assert.ok(f.logs.some(log => log.args[2]?.originalCode === code)); assert.doesNotMatch(JSON.stringify(f.logs), /SECRET_STREAM/)
+    assert.ok(f.logs.some(log => log.args[2]?.code === code && log.args[2]?.retryEligible === false)); assert.doesNotMatch(JSON.stringify(f.logs), /SECRET_STREAM/)
   })
 }
 test('pre-cancelled invocation performs zero network and remains ABORTED', async t => {

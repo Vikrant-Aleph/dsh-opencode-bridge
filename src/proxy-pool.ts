@@ -375,6 +375,23 @@ export class EgressCoolingError extends Error {
   }
 }
 
+/**
+ * A transport attempt failed below request preparation: network, DNS, TLS,
+ * connect or send. Local setup errors keep their own types so callers can
+ * distinguish retryable interruptions from deterministic configuration faults.
+ */
+export class TransportFailure extends Error {
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options)
+    this.name = 'TransportFailure'
+  }
+}
+
+function asTransportFailure(error: unknown): TransportFailure {
+  if (error instanceof TransportFailure) return error
+  return new TransportFailure(error instanceof Error ? error.message : String(error), { cause: error })
+}
+
 function transportCode(error: unknown): string {
   const cause = (error as { cause?: { code?: unknown } })?.cause
   if (cause && typeof cause.code === 'string') return cause.code
@@ -396,7 +413,14 @@ export async function fetchWithPool(input: PooledFetchInput): Promise<Response> 
   signal?.throwIfAborted()
   const init = { ...input.init, ...(signal ? { signal } : {}) }
   const doFetch = input.fetchImpl ?? ((url: string, init: RequestInit) => fetch(url, init))
-  if (!pool || pool.size === 0) return doFetch(input.url, init as RequestInit)
+  if (!pool || pool.size === 0) {
+    try {
+      return await doFetch(input.url, init as RequestInit)
+    } catch (error) {
+      if (signal?.aborted) throw error
+      throw asTransportFailure(error)
+    }
+  }
   const throttled = input.throttledStatuses ?? [429]
   const attempts = pool.size
   const attempted = new Set<string>()
@@ -417,10 +441,21 @@ export async function fetchWithPool(input: PooledFetchInput): Promise<Response> 
       attempted.add(entry.id)
       const egress = redactProxyUrl(entry.url)
       let response: Response
+      let dispatcher: unknown
       try {
-        const dispatcher = entry.url ? await (input.dispatcherFor ?? dispatcherFor)(entry.url) : undefined
+        dispatcher = entry.url ? await (input.dispatcherFor ?? dispatcherFor)(entry.url) : undefined
         if (entry.url && !dispatcher) throw new Error('Proxy dispatcher unavailable')
-        signal?.throwIfAborted()
+      } catch (error) {
+        if (signal?.aborted) throw error
+        const code = transportCode(error)
+        const current = pool.indexOf(entry.id)
+        if (current >= 0) pool.failed(current, code)
+        lastError = error
+        input.onAttempt?.({ egress, code, rotated: attempt + 1 < attempts && pool.acquire(attempted) !== null })
+        continue
+      }
+      signal?.throwIfAborted()
+      try {
         // `dispatcher` is undici-specific. The URL travels alongside it so a
         // non-undici transport (the Bun-shaped one) can apply the same egress.
         response = await doFetch(input.url, {
@@ -433,7 +468,7 @@ export async function fetchWithPool(input: PooledFetchInput): Promise<Response> 
         const code = transportCode(error)
         const current = pool.indexOf(entry.id)
         if (current >= 0) pool.failed(current, code)
-        lastError = error
+        lastError = asTransportFailure(error)
         input.onAttempt?.({ egress, code, rotated: attempt + 1 < attempts && pool.acquire(attempted) !== null })
         continue
       }

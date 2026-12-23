@@ -50,7 +50,7 @@ for (const [effort, event, blockType] of [['max', reasoning, 'reasoning'], [unde
     assert.deepEqual(chunks.filter(c => c.type === 'block-end').map(c => c.block), [{ type: blockType, text: partial }])
     assert.equal(chunks.filter(c => c.type === 'finish').length, 1)
     assert.equal(chunks.at(-1).reason.kind, 'error')
-    assert.equal(chunks.at(-1).reason.failure.code, 'PARTIAL_STREAM_ERROR')
+    assert.equal(chunks.at(-1).reason.failure.code, 'PROVIDER_STREAM_ERROR')
   })
 }
 
@@ -145,7 +145,7 @@ for (const finishReason of ['error', 'network_error', 'content_filter', 'unrecog
     })
     assert.equal(chunks.at(-1).reason.kind, 'error')
     assert.equal(chunks.at(-1).reason.failure.code, ['network_error', 'unrecognized_fixture_reason'].includes(finishReason)
-      ? 'STREAM_CLOSED' : 'PARTIAL_STREAM_ERROR')
+      ? 'STREAM_CLOSED' : 'PROVIDER_STREAM_ERROR')
   })
 }
 
@@ -189,7 +189,7 @@ test('malformed official SSE JSON is a failure even before a later stop', async 
   const { chunks } = await collect(t, [text], options, {
     baseUrl: official, tail: 'data: invalid\n\ndata: {"choices":[{"finish_reason":"stop"}]}\n\n',
   })
-  assert.equal(chunks.at(-1).reason.failure.code, 'PARTIAL_STREAM_ERROR')
+  assert.equal(chunks.at(-1).reason.failure.code, 'PROVIDER_STREAM_ERROR')
 })
 
 test('tool deltas after the official tool finish are not dispatched', async t => {

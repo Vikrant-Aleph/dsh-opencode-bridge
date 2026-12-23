@@ -36,7 +36,7 @@ If this version is not yet on npm, download the `.tgz` from [GitHub Releases](ht
 2. Enter:
 
    ```text
-   dsh-opencode-bridge@1.4.1
+   dsh-opencode-bridge@1.4.2
    ```
 
 3. Prefer the official npm registry under **Installation source**; mirrors may lag.
@@ -45,13 +45,13 @@ If this version is not yet on npm, download the `.tgz` from [GitHub Releases](ht
 ### From the command line
 
 ```sh
-dsh plugin --profile desktop add dsh-opencode-bridge@1.4.1
+dsh plugin --profile desktop add dsh-opencode-bridge@1.4.2
 ```
 
 Replace `desktop` with your profile. If `dsh` is not on your `PATH`:
 
 ```sh
-npx @deepseek-ai/dsh plugin --profile desktop add dsh-opencode-bridge@1.4.1
+npx @deepseek-ai/dsh plugin --profile desktop add dsh-opencode-bridge@1.4.2
 ```
 
 Then pick a model under **OpenCode Bridge** in the model picker. If none appears, restart that DSH profile.
@@ -154,7 +154,7 @@ Without configuration the plugin connects directly.
 
 Entries are tried in list order; connection failures cool an entry temporarily. **Clear cooldowns** immediately clears live egress waits and legacy cooldown records, without restarting.
 
-A `FreeUsageLimitError` ends the current run without automatic retries, egress rotation or a saved model cooldown. Sending another message makes a new upstream request. DSH makes at most two automatic retries for transient throttling and certain OpenCode stream interruptions, accepting server-requested delays of at most 15 minutes. If an eligible stream fails after output starts, chat shows the new attempt in the same place and the session log keeps the failed fragments. Unconfirmed tool batches are not dispatched.
+A `FreeUsageLimitError` ends the current run without automatic retries, egress rotation or a saved model cooldown. Sending another message makes a new upstream request. DSH makes at most two automatic retries for transient throttling and transport stream drops, whether or not text or reasoning has appeared, accepting server-requested delays of at most 15 minutes. If a retryable stream fails after output starts, chat shows the new attempt in the same place and the session log keeps the failed fragments. Content filtering, protocol errors, unconfirmed tool batches and cancellation do not trigger this retry.
 
 **HTTP(S), SOCKS4/4a and SOCKS5/5h** are supported.
 
@@ -198,7 +198,7 @@ Build output is not committed. To install a local build:
 
 ```sh
 pnpm pack
-dsh plugin --profile desktop add ./dsh-opencode-bridge-1.4.1.tgz
+dsh plugin --profile desktop add ./dsh-opencode-bridge-1.4.2.tgz
 ```
 
 </details>

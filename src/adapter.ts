@@ -27,7 +27,7 @@ import { trimCompletedReasoning, type ReasoningRecord } from './reasoning-policy
 import type { FreeModelCatalog, FreeModel } from './catalog.js'
 import type { HeaderRecipe } from './opencode-protocol.js'
 import { noopLogger, type LoggerLike } from './logger.js'
-import { fetchWithPool, EgressCoolingError, retryAfterMs, type ProxyPool } from './proxy-pool.js'
+import { fetchWithPool, EgressCoolingError, TransportFailure, retryAfterMs, type ProxyPool } from './proxy-pool.js'
 import { httpError, UpstreamHttpError, MAX_PROVIDER_RETRY_AFTER_MS } from './http-errors.js'
 import { openResponseBody } from './response-body.js'
 import { summarizeWireRequest, type WireDiagnosticInput } from './request-diagnostics.js'
@@ -124,7 +124,7 @@ export interface AdapterOptions {
   titleTurn?: (sessionId: string, signal?: AbortSignal) => Promise<boolean>
 }
 
-const RETRYABLE_CODES = ['RATE_LIMIT', 'EGRESS_COOLING', 'STREAM_CLOSED']
+const RETRYABLE_CODES = ['RATE_LIMIT', 'EGRESS_COOLING', 'STREAM_CLOSED', 'STREAM_FAILED', 'PARTIAL_STREAM_ERROR']
 
 interface ChatChunk {
   choices?: Array<{
@@ -253,6 +253,7 @@ export class OpenCodeFreeAdapter extends LlmAdapter {
     let blockIndex = 0
     let open: { index: number; kind: 'text' | 'reasoning'; text: string } | null = null
     let outputStarted = false
+    let toolCallStarted = false
     let requestId: string | undefined
     let egress: string | undefined = this.options.pool ? undefined : 'direct (this machine)'
     let observedStatus: number | undefined
@@ -607,6 +608,7 @@ export class OpenCodeFreeAdapter extends LlmAdapter {
         signal.throwIfAborted()
         const id = ToolCallId(call.id || `call_${call.name}_${blockIndex}`)
         outputStarted = true
+        toolCallStarted = true
         yield { type: 'block-start', index: blockIndex, blockType: 'tool-call' }
         signal.throwIfAborted()
         yield { type: 'tool-call-delta', index: blockIndex, id, name: call.name, argumentsDelta: call.arguments }
@@ -638,26 +640,39 @@ export class OpenCodeFreeAdapter extends LlmAdapter {
             : { kind: 'stop' },
       }
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
+      const transportFailure = error instanceof TransportFailure
+      const source = transportFailure && error.cause !== undefined ? error.cause : error
+      const message = source instanceof Error ? source.message : String(source)
       if (options.signal?.aborted || this.options.lifetimeSignal?.aborted) {
         yield { type: 'finish', reason: { kind: 'aborted', failure: { message, code: 'ABORTED' } } }
         return
       }
       const original =
-        error instanceof EgressCoolingError
-          ? { message, code: error.code, providerRetryAfterMs: error.retryAfterMs }
-          : error instanceof LlmError
-            ? error.failure
-            : { message, code: (error as { name?: string }).name === 'TimeoutError' ? 'TIMEOUT' : 'STREAM_FAILED' }
-      // Only an identified official stream interruption may retry after output.
+        source instanceof EgressCoolingError
+          ? { message, code: source.code, providerRetryAfterMs: source.retryAfterMs }
+          : source instanceof LlmError
+            ? source.failure
+            : {
+                message,
+                code: (source as { name?: string }).name === 'TimeoutError' ? 'TIMEOUT'
+                  : transportFailure ? 'STREAM_FAILED' : 'UNKNOWN',
+              }
+      // An identified official incomplete stream can retry even after output when
+      // no tool batch is pending. Provider protocol errors stay non-retryable.
       const canRecoverStream = error instanceof IncompleteOfficialStream
-      const partial = outputStarted && !['TOOL_BRIDGE_REJECTED', 'TOOL_BRIDGE_INCOMPLETE'].includes(original.code)
-      const code = canRecoverStream ? 'STREAM_CLOSED' : partial ? 'PARTIAL_STREAM_ERROR'
-        : original.code === 'STREAM_CLOSED' ? 'PROVIDER_STREAM_ERROR' : original.code
+      // STREAM_FAILED is the adapter's transport/read failure class. Only its
+      // post-output form is retryable; provider protocol errors keep their own
+      // non-retryable codes even when text or reasoning was already emitted.
+      const streamFailed = original.code === 'STREAM_FAILED'
+      const partial = outputStarted && !toolCallStarted && streamFailed
+      const code = canRecoverStream ? 'STREAM_CLOSED'
+        : streamFailed && toolCallStarted ? 'TOOL_BRIDGE_INCOMPLETE'
+          : partial ? 'PARTIAL_STREAM_ERROR'
+            : original.code === 'STREAM_CLOSED' ? 'PROVIDER_STREAM_ERROR' : original.code
       const failure = code === original.code ? original : { ...original, code }
-      const diagnostic = error instanceof UpstreamHttpError ? error.diagnostics : undefined
+      const diagnostic = source instanceof UpstreamHttpError ? source.diagnostics : undefined
       const retryEligible = RETRYABLE_CODES.includes(failure.code)
-      const transport = lastTransportCode ?? safeTransportCode((error as { cause?: { code?: unknown } })?.cause?.code)
+      const transport = lastTransportCode ?? safeTransportCode((source as { cause?: { code?: unknown } })?.cause?.code)
       const data = {
         model: safeModelId(options.model), code: failure.code,
         ...(failure.code !== original.code ? { originalCode: original.code } : {}),
@@ -672,7 +687,7 @@ export class OpenCodeFreeAdapter extends LlmAdapter {
         // bounded UI failure retains context; persistent logs use fixed summaries.
         error: diagnostic ? `Upstream HTTP ${diagnostic.status}: ${diagnostic.reason}`
           : retryEligible ? 'Request deferred until retry policy permits another attempt'
-            : partial ? 'Provider stream failed after output started; automatic replay disabled'
+            : outputStarted ? 'Provider stream failed after output started; automatic replay disabled'
               : 'Provider request failed',
       }
       emitDiagnostics(retryEligible ? 'warn' : 'error')
@@ -816,7 +831,12 @@ async function* sseEvents(body: ReadableStream<Uint8Array>, signal: AbortSignal,
   let skipLF = false
   try {
     for (;;) {
-      const { done, value } = await reader.read()
+      const { done, value } = await reader.read().catch((error: unknown) => {
+        // A body read failed before delivery completed. Caller/timeout aborts
+        // keep their own reason; other reader failures are transport interruptions.
+        if (signal.aborted) throw error
+        throw new TransportFailure(error instanceof Error ? error.message : String(error), { cause: error })
+      })
       if (done) break
       const chunk = decoder.decode(value, { stream: true })
       if (!chunk) continue

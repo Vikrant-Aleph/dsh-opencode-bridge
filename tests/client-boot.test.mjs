@@ -15,7 +15,7 @@ function loadFactory() {
   return loadFactoryWith(false)
 }
 
-function loadFactoryWith(nodes, selectedTab = 'logs') {
+function loadFactoryWith(nodes, selectedTab = 'logs', navigator = {}) {
   let captured = null
   const errors = []
   const sandbox = {
@@ -32,7 +32,7 @@ function loadFactoryWith(nodes, selectedTab = 'logs') {
       body: { appendChild() {}, removeChild() {} },
       execCommand: () => true,
     },
-    navigator: {},
+    navigator,
     console: {
       log: () => {},
       error: (...args) => errors.push(args.map(String).join(' ')),
@@ -69,6 +69,7 @@ function assertNoThrow(mod, ctx, label) {
 test('factory exposes inject and a total apply', () => {
   const { mod } = loadFactory()
   assert.ok(Array.isArray(mod.inject))
+  assert.ok(mod.inject.includes('slots'))
   assert.equal(typeof mod.apply, 'function')
 })
 
@@ -113,6 +114,85 @@ test('healthy ctx: locale registered before bind, settings section registered', 
   assert.equal(typeof registrations[0].label, 'function')
   assert.ok(registrations[0].label().length > 0)
   assert.equal(errors.length, 0)
+})
+
+test('registers English, Chinese and Russian dictionaries in one locale call', () => {
+  const { mod } = loadFactory()
+  const registrations = []
+  const ctx = {
+    effect: (fn) => { const dispose = fn(); return typeof dispose === 'function' ? dispose : () => {} },
+    locale: {
+      register: (ns, value) => {
+        registrations.push({ ns, value })
+        return () => {}
+      },
+      bind: () => (key) => key,
+    },
+    slots: {
+      inject: (_k, cb) => { cb(); return () => {} },
+      register: () => () => {},
+    },
+  }
+  assertNoThrow(mod, ctx, 'three locales')
+  assert.equal(registrations.length, 1)
+  assert.equal(registrations[0].ns, 'settings.opencodeFree')
+  assert.deepEqual(Object.keys(registrations[0].value).sort(), ['en', 'ru', 'zh'])
+  assert.equal(registrations[0].value.ru.tabLogs, 'Диагностический журнал')
+})
+
+test('per-locale registration includes Russian and disposes every locale', () => {
+  const { mod } = loadFactory()
+  const calls = []
+  const disposed = []
+  let cleanup
+  const ctx = {
+    effect: (fn) => {
+      cleanup = fn()
+      return () => {}
+    },
+    locale: {
+      register: (ns, locale, dict) => {
+        if (typeof locale !== 'string') throw new Error('per-locale form only')
+        calls.push({ ns, locale, dict })
+        return () => disposed.push(locale)
+      },
+      bind: () => (key) => key,
+    },
+    slots: {
+      inject: (_k, cb) => { cb(); return () => {} },
+      register: () => () => {},
+    },
+  }
+  assertNoThrow(mod, ctx, 'per-locale fallback')
+  assert.deepEqual(calls.map((call) => call.locale), ['en', 'zh', 'ru'])
+  assert.equal(calls[2].dict.tabProxies, 'Ротация выходов (необязательно)')
+  assert.equal(typeof cleanup, 'function')
+  cleanup()
+  assert.deepEqual(disposed, ['en', 'zh', 'ru'])
+})
+
+test('fallback translator follows the browser language without a locale service', () => {
+  const { mod } = loadFactoryWith(true, 'logs', { language: 'ru-RU' })
+  let component
+  const ctx = {
+    effect: () => () => {},
+    on: () => () => {},
+    get: () => undefined,
+    slots: {
+      inject: (_key, cb) => { cb(); return () => {} },
+      register: (_opts, next) => { component = next; return () => {} },
+    },
+  }
+  assertNoThrow(mod, ctx, 'ru browser fallback')
+  const tree = component({ rpc: null })
+  const tabs = []
+  const walk = (node) => {
+    if (!node || typeof node !== 'object') return
+    if (node.props && node.props.role === 'tab') tabs.push(node.children.join(''))
+    for (const child of node.children ?? []) walk(child)
+  }
+  walk(tree)
+  assert.deepEqual(tabs, ['Диагностический журнал', 'Ротация выходов (необязательно)', 'Сокращение контекста'])
 })
 
 test('settings page renders browser-style tabs with one panel', () => {

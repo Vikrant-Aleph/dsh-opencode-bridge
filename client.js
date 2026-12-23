@@ -157,7 +157,84 @@ window.__ModuleLoader__.load({
       proxyOffline: '代理服务不可用。',
     };
 
-    const fallbackT = (key) => zh[key] || en[key] || key;
+    const ru = {
+      nav: 'OpenCode Bridge',
+      pageTitle: 'OpenCode Bridge',
+      pageIntro: 'Бесплатные модели OpenCode в DSH (без установки OpenCode): автоматическое обновление списка моделей, необязательное сокращение рассуждений завершённых ходов и ротация прокси-выходов.',
+      tabContext: 'Сокращение контекста',
+      contextTitle: 'Сокращение контекста',
+      contextToggle: 'Сокращать рассуждения завершённых ходов',
+      contextFull: 'Полная история (по умолчанию)',
+      contextTrimmed: 'Сокращать завершённые ходы',
+      contextDefault: 'По умолчанию выключено: рассуждения ассистента передаются полностью.',
+      contextSafety: 'При включении очищаются только рассуждения подтверждённых успешно завершённых ходов DSH. Текущая цепочка вызовов инструментов, прерванные и неудачные ходы, а также неподтверждённая история сохраняются. Обязательные поля reasoning_content всё равно отправляются.',
+      contextLocal: 'Действует для новых запросов в этом экземпляре плагина, а не только для открытого разговора. Локальная история не удаляется; при выключении полная передача восстанавливается. Уже выполняющиеся запросы не прерываются.',
+      contextLimits: 'Экономия зависит от поведения на стороне поставщика: некоторые провайдеры сами игнорируют старые рассуждения. Локальная оценка контекста DSH всё ещё может учитывать полную историю. Отключите, если это влияет на связность задачи.',
+      contextSaved: 'Сохранено. Применится к новым запросам.',
+      contextUnavailable: 'Настройки сокращения контекста недоступны.',
+      contextReadonly: 'В этом профиле нельзя изменить настройки на лету.',
+      contextSaveFailed: 'Не удалось сохранить. Обновите страницу и повторите попытку.',
+      tabLogs: 'Диагностический журнал',
+      tabProxies: 'Ротация выходов (необязательно)',
+      title: 'OpenCode Bridge — диагностический журнал',
+      intro: 'Для неуспешных запросов прилагается очищенная структурная сводка; для успешных — только при включённой записи Debug. Текст сообщений, аргументы инструментов, изображения и ключи не записываются.',
+      level: 'Уровень журнала',
+      levelHint: 'Задаёт минимальный уровень, который записывается и отображается с этого момента. Изменения применяются сразу; после перезапуска плагина снова действует настроенный logLevel.',
+      levelFailed: 'Не удалось изменить уровень журнала.',
+      refresh: 'Обновить',
+      copy: 'Копировать всё',
+      copied: 'Скопировано!',
+      copyFailed: 'Не удалось скопировать — выделите текст и скопируйте вручную.',
+      clear: 'Очистить журнал',
+      loading: 'Загрузка…',
+      empty: 'Записей пока нет. Используйте модель один раз и нажмите «Обновить».',
+      unavailable: 'Служба журнала недоступна.',
+      truncatedNote: 'Показаны только последние строки.',
+      dir: 'Каталог',
+      total: 'Общий размер',
+      clearConfirm: 'Удалить все файлы журнала?',
+      copyAccessible: 'Копировать полный журнал в буфер обмена',
+      proxyNav: 'OpenCode Bridge — прокси',
+      proxyTitle: 'Ротация выходов',
+      proxyIntro: 'Настройте прямое подключение и прокси по порядку. При сбое соединения будет опробована следующая готовая запись; отказ из-за лимита бесплатного доступа не переключает выход. Сброс охлаждений действует сразу.',
+      proxyAddLabel: 'Добавить прокси',
+      proxyPlaceholder: 'http://host:port / socks5h://host:port / direct',
+      proxyAdd: 'Добавить',
+      proxyRemove: 'Удалить',
+      proxyTest: 'Проверить все',
+      proxyClearCooldowns: 'Сбросить охлаждения',
+      proxyClearingCooldowns: 'Сброс…',
+      proxyCooldownsCleared: 'Охлаждения сброшены.',
+      proxyCooldownFailed: 'Не удалось сбросить охлаждения.',
+      proxyTesting: 'Проверка…',
+      proxyRefresh: 'Обновить',
+      proxyReady: 'готов',
+      proxyCooling: 'охлаждение',
+      proxyFailures: 'ошибок',
+      proxyEmpty: 'Пул прокси пуст.',
+      proxyHint: 'Поддерживаются HTTP(S), SOCKS4/4a и SOCKS5/5h. Например: socks5h://127.0.0.1:1080. Для голого host:port используется HTTP.',
+      proxyDirect: 'напрямую (эта машина)',
+      proxySaved: 'Сохранено и применено к работающему пулу.',
+      proxySaveFailed: 'Сохранено локально, но не удалось записать пул на диск.',
+      proxyReachable: 'доступен',
+      proxyTestingDone: 'Проверка завершена.',
+      proxyRemoveFailed: 'Не удалось удалить эту запись.',
+      proxyAddFailed: 'Не удалось добавить этот прокси.',
+      proxyTestFailed: 'Проверка не удалась.',
+      proxyOffline: 'Служба прокси недоступна.',
+    };
+
+    const FALLBACK_DICTS = { ru, zh, en };
+    const fallbackT = (key) => {
+      const languages = typeof navigator !== 'undefined'
+        ? (Array.isArray(navigator.languages) && navigator.languages.length ? navigator.languages : [navigator.language])
+        : [];
+      for (const language of languages) {
+        const primary = String(language || '').toLowerCase().split('-')[0];
+        if (FALLBACK_DICTS[primary]) return FALLBACK_DICTS[primary][key] || en[key] || key;
+      }
+      return en[key] || key;
+    };
 
     const CSS = `
       .ocf-log-wrap { display: flex; flex-direction: column; gap: 12px; }
@@ -848,15 +925,17 @@ window.__ModuleLoader__.load({
           if (ctx.locale && typeof ctx.locale.register === 'function') {
             let dispose = null;
             try {
-              dispose = ctx.locale.register(NS, { en, zh });
+              dispose = ctx.locale.register(NS, { en, zh, ru });
             } catch (e) {
               // Some hosts only accept the per-locale form for custom namespaces.
               try {
                 const d1 = ctx.locale.register(NS, 'en', en);
                 const d2 = ctx.locale.register(NS, 'zh', zh);
+                const d3 = ctx.locale.register(NS, 'ru', ru);
                 dispose = () => {
                   if (typeof d1 === 'function') d1();
                   if (typeof d2 === 'function') d2();
+                  if (typeof d3 === 'function') d3();
                 };
               } catch (e2) {
                 console.error('[dsh-opencode-bridge] locale register failed:', e2);

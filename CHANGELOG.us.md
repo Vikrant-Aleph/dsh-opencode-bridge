@@ -6,9 +6,14 @@ Releases are published from `v*` tags, and the notes on the release page are tak
 
 ## [Unreleased]
 
+### Added
+
+- **Russian UI localization.** The settings page copy for diagnostics, egress rotation and context trimming, plus the plugin title and description, is now available in Russian. `client.js` registers `ru` alongside `en`/`zh` and selects the Russian dictionary when the host or browser uses Russian.
+
 ### Documentation
 
 - **Updated the public descriptions and README section order.** The npm description now carries the same bilingual sentence as the GitHub repository description; the localized Chinese and English plugin descriptions use their respective sentence. The "Cumulative downloads" section in both READMEs now appears before "How OpenCode identifies a client".
+
 
 ## [1.4.3] - 2026-12-23
 

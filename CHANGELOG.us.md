@@ -6,14 +6,16 @@ Releases are published from `v*` tags, and the notes on the release page are tak
 
 ## [Unreleased]
 
+## [1.4.4] - 2026-12-24
+
 ### Added
 
-- **Russian UI localization.** The settings page copy for diagnostics, egress rotation and context trimming, plus the plugin title and description, is now available in Russian. `client.js` registers `ru` alongside `en`/`zh` and selects the Russian dictionary when the host or browser uses Russian.
+- **Russian UI localization.** The settings page copy for diagnostics, egress rotation and context trimming, plus the plugin title and description, is now available in Russian. `client.js` registers `ru` alongside `en`/`zh` and selects the Russian dictionary when the host or browser uses Russian. Thanks to [@Serg2000Mr](https://github.com/Serg2000Mr) for the contribution ([PR #9](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/pull/9)).
 
 ### Documentation
 
 - **Updated the public descriptions and README section order.** The npm description now carries the same bilingual sentence as the GitHub repository description; the localized Chinese and English plugin descriptions use their respective sentence. The "Cumulative downloads" section in both READMEs now appears before "How OpenCode identifies a client".
-
+- **Explained why automatic titles are deferred.** Both READMEs now note that the title request waits until the reply finishes so it does not add a concurrent upstream request, reducing the risk of refusal from excessive concurrency.
 
 ## [1.4.3] - 2026-12-23
 

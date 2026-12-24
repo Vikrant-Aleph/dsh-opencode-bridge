@@ -21,7 +21,7 @@ Also included:
 - **Automatic model refresh.** Startup reads the cache or uses the bundled snapshot if no usable cache exists. The bridge refreshes the OpenCode V2 catalog every five minutes by default and keeps the last good list if a refresh fails. Discovery does not probe the inference gateway. A listed model may still be unavailable when you call it.
 - **Optional context trimming.** Clears reasoning only from confirmed completed turns, off by default.
 - **Optional egress rotation.** Uses several HTTP(S) or SOCKS proxies in order, trying the next available entry when a connection fails.
-- **Deferred automatic titles.** Automatic session titles are generated after the reply finishes. A failed or cancelled turn keeps the default title; a reply that outlasts the title timeout may get no automatic title.
+- **Deferred automatic titles.** Automatic session titles are generated after the reply finishes, so the title request does not add to upstream concurrency while the main reply is still running, reducing the risk of refusal under heavy concurrency. A failed or cancelled turn keeps the default title; a reply that outlasts the title timeout may get no automatic title.
 
 > [!IMPORTANT]
 > **OpenCode applies usage limits to free models by public IP.** Heavy use from the same IP can cause later requests to be refused, including requests from other users sharing that IP.
@@ -36,7 +36,7 @@ If this version is not yet on npm, download the `.tgz` from [GitHub Releases](ht
 2. Enter:
 
    ```text
-   dsh-opencode-bridge@1.4.3
+   dsh-opencode-bridge@1.4.4
    ```
 
 3. Prefer the official npm registry under **Installation source**; mirrors may lag.
@@ -45,13 +45,13 @@ If this version is not yet on npm, download the `.tgz` from [GitHub Releases](ht
 ### From the command line
 
 ```sh
-dsh plugin --profile desktop add dsh-opencode-bridge@1.4.3
+dsh plugin --profile desktop add dsh-opencode-bridge@1.4.4
 ```
 
 Replace `desktop` with your profile. If `dsh` is not on your `PATH`:
 
 ```sh
-npx @deepseek-ai/dsh plugin --profile desktop add dsh-opencode-bridge@1.4.3
+npx @deepseek-ai/dsh plugin --profile desktop add dsh-opencode-bridge@1.4.4
 ```
 
 Then pick a model under **OpenCode Bridge** in the model picker. If none appears, restart that DSH profile.
@@ -204,7 +204,7 @@ Build output is not committed. To install a local build:
 
 ```sh
 pnpm pack
-dsh plugin --profile desktop add ./dsh-opencode-bridge-1.4.3.tgz
+dsh plugin --profile desktop add ./dsh-opencode-bridge-1.4.4.tgz
 ```
 
 </details>
@@ -222,6 +222,8 @@ Every protocol behaviour was established by measuring the official client. The c
 - [randomix777/dsh-opencode-zen](https://github.com/randomix777/dsh-opencode-zen)
 - [seonzzy/dsh-zen-adapter](https://github.com/seonzzy/dsh-zen-adapter)
 - [jasonxu114514/opencode2api](https://github.com/jasonxu114514/opencode2api). Consulted only for its issue discussion of the free allowance decaying with egress IP; no code was used (that project is GPL-3.0)
+
+Thanks to [@Serg2000Mr](https://github.com/Serg2000Mr) for contributing the Russian UI localization ([PR #9](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/pull/9)).
 
 ## License
 

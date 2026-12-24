@@ -17,3 +17,4 @@
 - 验证：`node --test tests/presentation-copy.test.mjs tests/anchor-links.test.mjs tests/doc-links.test.mjs tests/downloads-chart.test.mjs tests/readme-version.test.mjs tests/references.test.mjs tests/evidence-links.test.mjs tests/changelog.test.mjs` → 43 pass、0 fail（章节顺序断言追加后 `downloads-chart` + `presentation-copy` 共 22 pass）；全量 `node --test tests/*.test.mjs`（追加断言后）→ 617 tests、616 pass、0 fail、1 既有可选 pnpm pack 夹具 skip；`tsc --noEmit` exit 0；`git diff --check` exit 0。
 - 未决与边界：改动已提交并推送 `main`；npm 侧仍待发布新版本；商店侧待 PR 审核合并及目录刷新。旧 `package.json`/locale 所指的上下文精简等详细能力仍在 README/TECHNICAL 中说明，短简介按用户要求改为与 GitHub 相同的句子。
 - 归档记录：2026-12-24 按用户“这个已经做好了，可以归档了”的确认，将此轻量文档任务从活动区移入历史区；集成 / 发布保持 `MERGED` / `NOT_RELEASED`。归档时核实 npm registry 的 latest 仍为 `1.4.3`（网站简介仍是旧文案），商店 PR #25916 仍为 open；这些外部更新未记为完成。
+- 后续发布（2026-12-24）：本任务的文案与 README 改动随 `v1.4.4` 进入 GitHub Release（发布提交 `b80011d`）；集成 / 发布状态更新为 `MERGED` / `RELEASED`（`v1.4.4`）。npm latest 仍为 `1.4.3`，商店 PR #25916 仍为 open。

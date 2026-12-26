@@ -40,6 +40,13 @@ type RegistryApi = {
   AgentToolRegistry: new () => AgentTools
 }
 
+type EntryCopy = ToolDefinition & { origin?: ToolDefinition }
+
+/** Whether a step declares the bridge entry itself or an execution-host copy that points at it through `origin`. */
+export function declaresEntry(declarations: readonly ToolDefinition[], entry: ToolDefinition): boolean {
+  return declarations.some(tool => tool === entry || (tool as EntryCopy).origin === entry)
+}
+
 // Resolve host modules once. On 0.2 and stripped hosts these exports are optional.
 const registryPackage = '@deepseek-ai/dsh-tool-registry-ptc'
 const registryApi = await Promise.all([import(registryPackage), import('@deepseek-ai/dsh-tools/pipeline')])
@@ -143,7 +150,7 @@ export function createScopedCodeMode(ctx: Context, options: ScopedOptions): Code
       name: 'opencode-bridge:code-mode', order: host.systemPrompt.getSectionOrder('TOOLS_SDK'), interpolate: false,
       text({ toolStep, modelSelection }) {
         if (!toolStep || !modelSelection || !providers.has(modelSelection.provider)
-          || !selected.has(toolStep.agent) || !toolStep.declarations.includes(entry)) return ''
+          || !selected.has(toolStep.agent) || !declaresEntry(toolStep.declarations, entry)) return ''
         const sdk = currentStep.run(toolStep, () => registry.renderSdk(toolStep))
         prepared.add(toolStep)
         return `${options.instruction}\n\n${sdk}`

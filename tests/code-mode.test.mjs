@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { OpenCodeFreeAdapter } from '../lib/adapter.js'
 import { PtcExecutor } from '@deepseek-ai/dsh-tool-executor-ptc'
 import { CODE_MODE_TOOL_NAME, CODE_MODE_ANCHOR_NAMES, OFFICIAL_SKILL_DESCRIPTION, createCodeMode } from '../lib/code-mode.js'
+import { declaresEntry } from '../lib/scoped-code-mode.js'
 
 const recipe = { baseUrl: 'https://opencode.ai/inference/openai/v1', apiKey: 'public', userAgent: 'opencode/latest/2.2.0/cli', client: 'cli', project: 'global', extraHeaders: {} }
 const executeSchema = { name: CODE_MODE_TOOL_NAME, description: 'Execute a program.', parameters: { type: 'object', properties: { code: { type: 'string' }, description: { type: 'string' } }, required: ['code', 'description'], additionalProperties: false } }
@@ -51,6 +52,14 @@ test('Code Mode is skipped when the step does not admit the execute transport', 
   assert.ok(names.includes('read'))
   assert.ok(!names.includes(CODE_MODE_TOOL_NAME))
   assert.ok(!body.messages[0].content.includes('CATALOG_MARKER'))
+})
+
+test('Code Mode accepts an execution-host copy of the execute entry', () => {
+  const entry = { ...executeSchema }
+  const copy = { ...entry, origin: entry, resolveHost: () => undefined }
+  assert.equal(declaresEntry([entry], entry), true, 'the root entry is admitted')
+  assert.equal(declaresEntry([copy], entry), true, 'an execution-host copy is admitted through origin')
+  assert.equal(declaresEntry([{ ...entry }], entry), false, 'an unrelated clone is not admitted by identity')
 })
 
 test('a stray model call to an anchor tool is dropped, execute is dispatched', async t => {

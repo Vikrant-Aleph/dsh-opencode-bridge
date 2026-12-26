@@ -35,7 +35,7 @@ https://opencode.ai/inference/...
 - **直接声明**：把调用方工具净化后直接放上线路。用于非免费路由，或宿主缺少 PTC 能力、本步未准入 `execute` 时的回退。
 - **Code Mode**：免费路由当前步骤准入 `execute` 时，线上声明锚点、`execute`，以及本步允许的 `subagent`、`skill`。其余工具列进系统提示的 SDK。宿主缺少 PTC 运行时或执行器包，或本步未准入 `execute` 时，仍走直接声明。
 
-DSH 0.2.x 通过可选的 `@deepseek-ai/dsh-tool-executor-ptc` 执行 `execute`。DSH 0.3.0 起改用 `@deepseek-ai/dsh-tool-registry-ptc`：桥接创建具名 `PtcToolRegistry`，通过 `AgentToolRegistry` 只向使用桥接 provider 的 Agent 提供 `execute`，不挂载新的根注册表，也不替换宿主的工具注册表。缺少 PTC 支持时退回直接声明。0.3.0-rc.1 的注册与执行路径已用宿主注册表离线验证。
+DSH 0.2.x 通过可选的 `@deepseek-ai/dsh-tool-executor-ptc` 执行 `execute`。DSH 0.3.0 起改用 `@deepseek-ai/dsh-tool-registry-ptc`：桥接创建具名 `PtcToolRegistry`，通过 `AgentToolRegistry` 只向使用桥接 provider 的 Agent 提供 `execute`，不挂载新的根注册表，也不替换宿主的工具注册表。缺少 PTC 支持时退回直接声明。0.3.0-rc.1 的注册与执行路径已用宿主注册表离线验证。执行宿主可以把工具定义包装成带 `origin` 的副本；桥接在 `ToolStep` 的声明里接受 `origin` 指向 `execute` 根定义的副本。
 
 其余模块：
 

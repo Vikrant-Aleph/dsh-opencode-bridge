@@ -36,7 +36,7 @@ npm 尚未提供此版本时，可从 [GitHub Releases](https://github.com/Vikra
 2. 输入：
 
    ```text
-   dsh-opencode-bridge@1.4.4
+   dsh-opencode-bridge@1.4.5
    ```
 
 3. **安装源**优先选官方 npm registry；镜像可能滞后。
@@ -45,13 +45,13 @@ npm 尚未提供此版本时，可从 [GitHub Releases](https://github.com/Vikra
 ### 命令行安装
 
 ```sh
-dsh plugin --profile desktop add dsh-opencode-bridge@1.4.4
+dsh plugin --profile desktop add dsh-opencode-bridge@1.4.5
 ```
 
 把 `desktop` 换成你的 profile。若终端里没有 `dsh`：
 
 ```sh
-npx @deepseek-ai/dsh plugin --profile desktop add dsh-opencode-bridge@1.4.4
+npx @deepseek-ai/dsh plugin --profile desktop add dsh-opencode-bridge@1.4.5
 ```
 
 然后在模型选择器里选 **OpenCode Bridge** 下的模型。若没有出现，重启该 DSH profile。
@@ -204,7 +204,7 @@ pnpm test
 
 ```sh
 pnpm pack
-dsh plugin --profile desktop add ./dsh-opencode-bridge-1.4.4.tgz
+dsh plugin --profile desktop add ./dsh-opencode-bridge-1.4.5.tgz
 ```
 
 </details>

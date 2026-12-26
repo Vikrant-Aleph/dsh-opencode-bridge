@@ -8,7 +8,7 @@ Releases are published from `v*` tags, and the notes on the release page are tak
 
 ### Fixed
 
-- **Code Mode stays enabled when an execution host wraps tools.** A DSH execution-host registry may offer tools as copies whose `origin` points at the root definition. Code Mode previously accepted only a `ToolStep` declaration that was the bridge's `execute` root object itself, so a copy was treated as not admitted: `execute` was removed from the wire and the remaining tools were declared directly. The free gateway refuses that rich tool declaration with `FreeUsageLimitError`. The bridge now also accepts copies whose `origin` points at that root definition.
+- **Code Mode stays enabled when an execution host wraps tools.** A DSH execution-host registry may offer tools as copies whose `origin` points at the root definition. Code Mode previously accepted only a `ToolStep` declaration that was the bridge's `execute` root object itself, so a copy was treated as not admitted: `execute` was removed from the wire and the remaining tools were declared directly. The free gateway refuses that rich tool declaration with `FreeUsageLimitError`. The bridge now also accepts copies whose `origin` points at that root definition. Thanks to [@MPFROC](https://github.com/MPFROC) for the contribution ([Issue #10](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/issues/10), [PR #11](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/pull/11)).
 
 ## [1.4.4] - 2026-12-24
 

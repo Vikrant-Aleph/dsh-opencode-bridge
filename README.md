@@ -225,6 +225,8 @@ dsh plugin --profile desktop add ./dsh-opencode-bridge-1.4.4.tgz
 
 感谢 [@Serg2000Mr](https://github.com/Serg2000Mr) 贡献俄语界面本地化（[PR #9](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/pull/9)）。
 
+感谢 [@MPFROC](https://github.com/MPFROC) 修复 DSH 执行宿主包装工具定义时 Code Mode 无法启用的问题（[Issue #10](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/issues/10)、[PR #11](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/pull/11)）。
+
 ## 许可
 
 基于 [MIT](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/blob/main/LICENSE) 许可。

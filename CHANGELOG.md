@@ -8,7 +8,7 @@
 
 ### 修复
 
-- **执行宿主包装工具时 Code Mode 仍能启用。** DSH 的执行宿主注册表可以用带 `origin` 的副本提供工具。Code Mode 原先只接受与桥接 `execute` 根定义同一对象的 `ToolStep` 声明，副本因此被视为未准入，`execute` 被移出线上工具列表，其余工具改为直接声明；免费网关会拒绝这种富工具声明并返回 `FreeUsageLimitError`。桥接现在同时接受 `origin` 指向该根定义的副本。
+- **执行宿主包装工具时 Code Mode 仍能启用。** DSH 的执行宿主注册表可以用带 `origin` 的副本提供工具。Code Mode 原先只接受与桥接 `execute` 根定义同一对象的 `ToolStep` 声明，副本因此被视为未准入，`execute` 被移出线上工具列表，其余工具改为直接声明；免费网关会拒绝这种富工具声明并返回 `FreeUsageLimitError`。桥接现在同时接受 `origin` 指向该根定义的副本。感谢 [@MPFROC](https://github.com/MPFROC) 的贡献（[Issue #10](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/issues/10)、[PR #11](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/pull/11)）。
 
 ## [1.4.4] - 2026-12-24
 

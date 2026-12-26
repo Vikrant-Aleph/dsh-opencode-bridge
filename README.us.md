@@ -225,6 +225,8 @@ Every protocol behaviour was established by measuring the official client. The c
 
 Thanks to [@Serg2000Mr](https://github.com/Serg2000Mr) for contributing the Russian UI localization ([PR #9](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/pull/9)).
 
+Thanks to [@MPFROC](https://github.com/MPFROC) for fixing Code Mode when a DSH execution host wraps tool definitions ([Issue #10](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/issues/10), [PR #11](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/pull/11)).
+
 ## License
 
 Licensed under [MIT](LICENSE).

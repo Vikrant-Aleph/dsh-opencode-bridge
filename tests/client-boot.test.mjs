@@ -8,6 +8,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
+import { Context } from '@deepseek-ai/cordis'
 
 const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
 
@@ -66,6 +67,80 @@ function assertNoThrow(mod, ctx, label) {
   assert.doesNotThrow(() => mod.apply(ctx), `apply() must never throw (${label})`)
 }
 
+async function mountClientWithCordis({ withLocale }) {
+  const root = new Context()
+  const events = []
+  const registrations = []
+  const localeRegistrations = []
+  try {
+    await root.plugin({
+      name: 'test-slots-provider',
+      apply(ctx) {
+        ctx.provide('slots', {
+          inject(key, callback) {
+            events.push(`slots.inject:${key}`)
+            callback()
+            return () => {}
+          },
+          register(options) {
+            registrations.push(options)
+            return () => {}
+          },
+        })
+      },
+    })
+    if (withLocale) {
+      await root.plugin({
+        name: 'test-locale-provider',
+        apply(ctx) {
+          ctx.provide('locale', {
+            register(ns, dictionaries) {
+              events.push(`locale.register:${ns}`)
+              localeRegistrations.push({ ns, dictionaries })
+              return () => {}
+            },
+            bind(ns) {
+              events.push(`locale.bind:${ns}`)
+              return (key) => `translated:${key}`
+            },
+          })
+        },
+      })
+    }
+    const { mod, errors } = loadFactory()
+    assert.equal(mod.inject.length, 1)
+    assert.equal(mod.inject[0], 'slots')
+    await root.plugin(mod)
+    return { events, errors, registrations, localeRegistrations }
+  } finally {
+    await root.fiber.dispose()
+  }
+}
+
+test('real Cordis dispatch: locale is optional and registers when a sibling plugin provides it', async () => {
+  const withLocale = await mountClientWithCordis({ withLocale: true })
+  assert.deepEqual(withLocale.errors, [])
+  assert.equal(withLocale.localeRegistrations.length, 1)
+  assert.equal(withLocale.localeRegistrations[0].ns, 'settings.opencodeFree')
+  assert.deepEqual(Object.keys(withLocale.localeRegistrations[0].dictionaries).sort(), ['en', 'ru', 'zh'])
+  assert.deepEqual(withLocale.events, [
+    'locale.register:settings.opencodeFree',
+    'locale.bind:settings.opencodeFree',
+    'slots.inject:settings.section',
+  ])
+  assert.equal(withLocale.registrations.length, 1)
+  assert.equal(withLocale.registrations[0].id, 'opencode-bridge')
+  assert.equal(withLocale.registrations[0].label(), 'translated:nav')
+
+  const withoutLocale = await mountClientWithCordis({ withLocale: false })
+  assert.deepEqual(withoutLocale.errors, [])
+  assert.equal(withoutLocale.localeRegistrations.length, 0)
+  assert.deepEqual(withoutLocale.events, ['slots.inject:settings.section'])
+  assert.equal(withoutLocale.registrations.length, 1)
+  assert.equal(withoutLocale.registrations[0].id, 'opencode-bridge')
+  assert.ok(withoutLocale.registrations[0].label().length > 0)
+})
+
 test('factory exposes inject and a total apply', () => {
   const { mod } = loadFactory()
   assert.ok(Array.isArray(mod.inject))
@@ -83,7 +158,7 @@ test('healthy ctx: locale registered before bind, settings section registered', 
       return typeof dispose === 'function' ? dispose : () => {}
     },
     on: () => () => {},
-    get: (name) => (name === 'connection' ? { rpc: { call: async () => ({ ok: true, value: {} }) } } : undefined),
+    get: (name) => name === 'locale' ? ctx.locale : name === 'connection' ? { rpc: { call: async () => ({ ok: true, value: {} }) } } : undefined,
     locale: {
       register: (ns) => {
         order.push('register')
@@ -121,6 +196,7 @@ test('registers English, Chinese and Russian dictionaries in one locale call', (
   const registrations = []
   const ctx = {
     effect: (fn) => { const dispose = fn(); return typeof dispose === 'function' ? dispose : () => {} },
+    get: (name) => name === 'locale' ? ctx.locale : undefined,
     locale: {
       register: (ns, value) => {
         registrations.push({ ns, value })
@@ -150,6 +226,7 @@ test('per-locale registration includes Russian and disposes every locale', () =>
       cleanup = fn()
       return () => {}
     },
+    get: (name) => name === 'locale' ? ctx.locale : undefined,
     locale: {
       register: (ns, locale, dict) => {
         if (typeof locale !== 'string') throw new Error('per-locale form only')
@@ -294,6 +371,7 @@ test('hostile ctx: locale.bind throws — apply still succeeds and registers the
   let registered = false
   const ctx = {
     effect: (fn) => (typeof fn() === 'function' ? fn() : () => {}),
+    get: (name) => name === 'locale' ? ctx.locale : undefined,
     locale: {
       register: () => () => {},
       bind: () => {
@@ -320,6 +398,7 @@ test('hostile ctx: locale.register throws — apply still succeeds', () => {
   let registered = false
   const ctx = {
     effect: (fn) => (typeof fn() === 'function' ? fn() : () => {}),
+    get: (name) => name === 'locale' ? ctx.locale : undefined,
     locale: {
       register: () => {
         throw new Error('duplicate namespace')
@@ -380,7 +459,7 @@ test('hostile ctx: register props are forwarded and statics remain as fallback',
   let opts
   const ctx = {
     effect: (fn) => (typeof fn() === 'function' ? fn() : () => {}),
-    get: (name) => (name === 'connection' ? { rpc: { call: async () => ({ ok: true, value: { lines: [] } }) } } : undefined),
+    get: (name) => name === 'locale' ? ctx.locale : name === 'connection' ? { rpc: { call: async () => ({ ok: true, value: { lines: [] } }) } } : undefined,
     locale: { register: () => () => {}, bind: () => (key) => key },
     slots: {
       inject: (_k, cb) => {

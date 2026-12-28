@@ -25,7 +25,8 @@ test('real client dictionaries name the tab and pane Context trimming in every l
   const sandbox = { window: { __ModuleLoader__: { load(value) { spec = value } } }, console: { error() {} } }
   vm.runInNewContext(source, sandbox)
   const mod = spec.factory(name => { assert.equal(name, 'react'); return { createElement() {} } })
-  mod.apply({ get() {}, locale: { register(_ns, value) { dictionaries = value }, bind() { return key => key } }, slots: { inject() {}, register() {} } })
+  const locale = { register(_ns, value) { dictionaries = value }, bind() { return key => key } }
+  mod.apply({ get(name) { return name === 'locale' ? locale : undefined }, slots: { inject() {}, register() {} } })
   assert.equal(dictionaries.zh.tabContext, '上下文精简')
   assert.equal(dictionaries.zh.contextTitle, '上下文精简')
   assert.equal(dictionaries.en.tabContext, 'Context trimming')

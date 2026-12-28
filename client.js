@@ -925,16 +925,18 @@ window.__ModuleLoader__.load({
         // so a locale failure cannot prevent the settings page from mounting.
         let t = fallbackT;
         try {
-          if (ctx.locale && typeof ctx.locale.register === 'function') {
+          // Cordis rejects an uninjected `ctx.locale` read; ctx.get keeps locale optional.
+          const locale = typeof ctx.get === 'function' ? ctx.get('locale') : undefined;
+          if (locale && typeof locale.register === 'function') {
             let dispose = null;
             try {
-              dispose = ctx.locale.register(NS, { en, zh, ru });
+              dispose = locale.register(NS, { en, zh, ru });
             } catch (e) {
               // Some hosts only accept the per-locale form for custom namespaces.
               try {
-                const d1 = ctx.locale.register(NS, 'en', en);
-                const d2 = ctx.locale.register(NS, 'zh', zh);
-                const d3 = ctx.locale.register(NS, 'ru', ru);
+                const d1 = locale.register(NS, 'en', en);
+                const d2 = locale.register(NS, 'zh', zh);
+                const d3 = locale.register(NS, 'ru', ru);
                 dispose = () => {
                   if (typeof d1 === 'function') d1();
                   if (typeof d2 === 'function') d2();
@@ -946,8 +948,8 @@ window.__ModuleLoader__.load({
             }
             if (typeof dispose === 'function' && typeof ctx.effect === 'function') ctx.effect(() => dispose);
           }
-          if (ctx.locale && typeof ctx.locale.bind === 'function') {
-            t = ctx.locale.bind(NS) || fallbackT;
+          if (locale && typeof locale.bind === 'function') {
+            t = locale.bind(NS) || fallbackT;
           }
         } catch (e) {
           console.error('[dsh-opencode-bridge] locale setup failed:', e);

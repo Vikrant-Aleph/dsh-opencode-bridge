@@ -6,9 +6,12 @@
 
 ## [未发布]
 
+## [1.4.6] - 2026-12-28
+
 ### 修复
 
 - **DSH 0.4.0-rc.1 的设置页不再因 locale 注入报错。** `client.js` 只声明 `slots` 为硬依赖，却直接读取 `ctx.locale`，在 Cordis 4.3.0 的客户端组合中会抛出 `cannot get property "locale" without inject`，并被记录为 `locale setup failed`。现在改用 `ctx.get('locale')` 可选读取服务：服务可用时仍注册并绑定 `en`/`zh`/`ru` 词典，不可用时继续使用浏览器语言回退并注册设置页；`inject` 保持 `['slots']`（[Issue #12](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/issues/12)）。
+- **标题延后不再影响主模型不是 OpenCode Bridge 的会话。** 此前共享辅助模型或 Session titles 选择 OpenCode Bridge 时，其他主模型会话的标题请求也会进入桥接适配器并被门控延后。现在门控先核对会话主请求的 provider，只有属于本插件注册的 provider 时才等待轮次结束；其他会话按宿主原有节奏直接发送，无法确认主路由时也不延后。
 
 ## [1.4.5] - 2026-12-26
 

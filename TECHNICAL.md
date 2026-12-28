@@ -44,7 +44,7 @@ DSH 0.2.x 通过可选的 `@deepseek-ai/dsh-tool-executor-ptc` 执行 `execute`�
 | [catalog.ts](src/catalog.ts) | 免费模型发现：读官方目录，含 TTL 与重试（§3）。 |
 | [opencode-protocol.ts](src/opencode-protocol.ts) | 头、消息、工具声明、环境指令的线上形态（§2）。 |
 | [code-mode.ts](src/code-mode.ts) | Code Mode 的目录渲染与 `execute` 注册（§2.2、§5）。 |
-| [title-gate.ts](src/title-gate.ts) | 自动标题等待轮次结束、失败跳过与生命周期释放（§5）。 |
+| [title-gate.ts](src/title-gate.ts) | 仅对桥接主模型会话延后自动标题、失败跳过与生命周期释放（§5）。 |
 | [project-identity.ts](src/project-identity.ts) | 按真实目录推导 `x-opencode-project`（§2.1）。 |
 | [image-input.ts](src/image-input.ts) | 附件图片投影与预算（§4）。 |
 | [reasoning-policy.ts](src/reasoning-policy.ts) | 已完成轮次思考投影，供可选精简（§4）。 |
@@ -171,7 +171,7 @@ DSH 0.2.x 通过可选的 `@deepseek-ai/dsh-tool-executor-ptc` 执行 `execute`�
 - `subagent`、`skill` 的直接调用交给 DSH 原有工具处理，模型选择、权限和结果回传仍由 DSH 管理。0.2.x 的 `execute` 借用当前步骤工具视图；0.3.0 起由具名 PTC 注册表按步骤声明固定绑定。两条路径都从嵌套调用中移除 `subagent`、`skill` 与 `execute`，不修改宿主外层工具集。
 - 适配器丢弃占位工具调用。在 Code Mode 下，也会丢弃锚点和未准入的直接调用，并记录 `warn`。
 - **Code Mode 的执行侧**：0.2.x 下 `execute` 是注册的普通工具，执行体委托一个 `PtcExecutor` 实例跑 `run_code`，复用 DSH 原生 PTC 的沙箱运行时与受防护的嵌套分发。0.3.0 起 `execute` 是桥接创建的具名 `PtcToolRegistry` 条目，通过 `AgentToolRegistry` 只加入桥接 provider 的普通 Agent，绑定按宿主 `ToolStep` 固定。两条路径的嵌套工具调用都走 DSH 的权限与派发；执行器包或注册表按可选能力导入，缺失时只记一条 `warn` 并关闭 Code Mode。仅免费路由且准入 `execute` 时启用；宿主没有 PTC 支持时退回直接声明。已离线验证简单应答、四步读写、六步含并行与 `edit` 的复杂任务（`docs/evidence/codemode-complex-test-2026-11-17.json`）。已知边界：SDK 以 TypeScript 类型渲染参数，表达不了 `read` 的 `limit<=2000` 数值上限，模型可能先猜大值被拒后改对（与原生 PTC 渲染一致）。
-- **自动标题**：`title-gate` 等本轮 `turn/end` 完成后才允许自动标题请求发送。失败、取消、阻塞或 `max-tokens` 的轮次跳过标题请求，保留默认标题；没有运行轮次时手动刷新照常放行。标题服务自身的超时从调用创建时开始计时，本机默认 60 秒，长回复可能没有自动标题。标题请求的极端迟到时序按 best-effort 处理，仍可能多发一次请求。
+- **自动标题**：仅当会话主请求使用的 provider 属于本插件配置的 `providers` 时，`title-gate` 才等本轮 `turn/end` 完成后允许自动标题请求发送；其他主模型会话即使标题经共享辅助模型路由到桥接，也按宿主原有节奏直接放行。门控优先读取会话主请求的 `requestHeader().config.provider`，不可用时回退到 `request/header` 事件或会话日志快照；无法确认主路由时不延后。失败、取消、阻塞或 `max-tokens` 的轮次对桥接主模型会话跳过标题请求，保留默认标题；没有运行轮次时手动刷新照常放行。标题服务自身的超时从调用创建时开始计时，本机默认 60 秒，长回复可能没有自动标题。标题请求的极端迟到时序按 best-effort 处理，仍可能多发一次请求。
 
 ## 6. 错误处理与诊断
 

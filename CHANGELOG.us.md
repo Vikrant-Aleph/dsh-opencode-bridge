@@ -6,9 +6,12 @@ Releases are published from `v*` tags, and the notes on the release page are tak
 
 ## [Unreleased]
 
+## [1.4.6] - 2026-12-28
+
 ### Fixed
 
 - **The Settings page no longer logs a locale injection error on DSH 0.4.0-rc.1.** `client.js` declared `slots` as its only hard dependency but read `ctx.locale` directly, which raises `cannot get property "locale" without inject` under the Cordis 4.3.0 client composition and is logged as `locale setup failed`. It now reads the optional service through `ctx.get('locale')`: when available, the `en`/`zh`/`ru` dictionaries are still registered and bound; when absent, the settings page still registers and keeps the browser-language fallback. `inject` remains `['slots']` ([Issue #12](https://github.com/Vikrant-Aleph/dsh-opencode-bridge/issues/12)).
+- **Title deferral no longer affects sessions whose primary model is not OpenCode Bridge.** When the shared auxiliary model or Session titles selected OpenCode Bridge, title requests from sessions with another primary model also entered the bridge adapter and were held by the gate. The gate now checks the primary request's provider first and waits for the turn only when it belongs to a provider registered by this plugin. Other sessions keep the host's normal cadence, as do sessions whose primary route cannot be confirmed.
 
 ## [1.4.5] - 2026-12-26
 

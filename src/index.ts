@@ -170,9 +170,11 @@ export function apply(ctx: Context, config: Config): void {
     baseUrl: config.baseUrl,
     logLevel: logger.getLevel(),
   })
-  // DSH starts its title request beside the main one. Hold ours until the turn
-  // settles so a failed reply spends no second request and the fallback title stays.
-  const titleGate = createTitleTurnGate(ctx, logger)
+  const providers = config.providers.length ? [...config.providers] : ['opencode-bridge']
+  // DSH starts its title request beside the main one. Hold bridge-routed titles
+  // for sessions whose primary request uses this plugin until the turn settles,
+  // so a failed reply spends no second request and the fallback title stays.
+  const titleGate = createTitleTurnGate(ctx, logger, providers)
   if (titleGate !== undefined) ctx.effect(() => () => titleGate.dispose())
 
   const preferences = new ContextPreferencesService(ctx, () => config.trimCompletedReasoning?.get?.() ?? false)
@@ -228,7 +230,6 @@ export function apply(ctx: Context, config: Config): void {
     extraHeaders: {},
   }
   let registration: AdapterRegistrationHandle | undefined
-  const providers = config.providers.length ? [...config.providers] : ['opencode-bridge']
   let refreshNotificationUnavailable = false
   const transportHolder: { current?: typeof fetch & { close?: () => Promise<void> } } = {}
   // Discovery reads the OpenCode v2 catalog only. Model routes are used for inference, not polling.

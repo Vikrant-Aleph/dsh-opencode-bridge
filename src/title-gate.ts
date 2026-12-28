@@ -6,28 +6,43 @@
  * request while the reply is still streaming, and a spent request even when
  * the reply fails. This gate lets a title call proceed only after the session's
  * turn completed; a failed or cancelled turn keeps the already accepted local
- * fallback title.
+ * fallback title. Only sessions whose primary request uses one of this plugin's
+ * providers are held; other sessions keep the host cadence even when the shared
+ * title model resolves through the bridge.
  */
 
 import type { Context } from '@deepseek-ai/cordis'
 import type { LoggerLike } from './logger.js'
 
+interface RequestHeaderLike {
+  readonly config?: { readonly provider?: unknown }
+}
+
+interface SessionEventLike {
+  readonly type: string
+  readonly data?: {
+    readonly reason?: { readonly kind?: string }
+    readonly header?: RequestHeaderLike
+  }
+}
+
 interface SessionLike {
   readonly id: unknown
-  snapshotEvents?(): readonly { readonly type: string }[]
+  requestHeader?(): RequestHeaderLike | undefined
+  snapshotEvents?(): readonly SessionEventLike[]
 }
 
 interface GateHost {
   get(name: 'sessions'): { get(id: unknown): SessionLike | undefined } | undefined
   on(event: 'session/event', callback: (
     session: SessionLike,
-    event: { readonly type: string; readonly data?: { readonly reason?: { readonly kind?: string } } },
+    event: SessionEventLike,
   ) => void): () => void
   on(event: 'session/disposed', callback: (session: SessionLike) => void): () => void
 }
 
 export interface TitleTurnGate {
-  /** Resolve true when a title request may run now, false after an incomplete turn. */
+  /** Resolve true when a title request may run now, false after an incomplete turn; non-bridge sessions pass immediately. */
   wait(sessionId: string, signal?: AbortSignal): Promise<boolean>
   dispose(): void
 }
@@ -38,15 +53,28 @@ interface TurnState {
   waiters: Set<(completed: boolean) => void>
   /** Whether the turn boundary has been observed or recovered once. */
   initialized: boolean
+  /** Latest provider from a request/header event when requestHeader() is unavailable. */
+  primaryProvider?: string
+}
+
+function providerOf(header: RequestHeaderLike | undefined): string | undefined {
+  const provider = header?.config?.provider
+  return typeof provider === 'string' && provider.length > 0 ? provider : undefined
 }
 
 /**
  * Create the gate for one plugin lifetime. Returns undefined when this host
  * cannot observe session events, in which case callers keep the old behavior.
+ * Only sessions whose primary request uses one of primaryProviders are delayed.
  */
-export function createTitleTurnGate(ctx: Context, logger: LoggerLike): TitleTurnGate | undefined {
+export function createTitleTurnGate(
+  ctx: Context,
+  logger: LoggerLike,
+  primaryProviders: readonly string[],
+): TitleTurnGate | undefined {
   const host = ctx as unknown as Partial<GateHost>
   if (typeof host.on !== 'function' || typeof host.get !== 'function') return undefined
+  const ownedProviders = new Set(primaryProviders)
   const states = new Map<string, TurnState>()
   let disposed = false
 
@@ -71,6 +99,11 @@ export function createTitleTurnGate(ctx: Context, logger: LoggerLike): TitleTurn
     stops.push(host.on('session/event', (session, event) => {
       if (disposed) return
       const id = String(session.id)
+      if (event.type === 'request/header') {
+        const provider = providerOf(event.data?.header)
+        if (provider !== undefined) stateFor(id).primaryProvider = provider
+        return
+      }
       if (event.type === 'turn/start') {
         const state = stateFor(id)
         state.running = true
@@ -107,22 +140,39 @@ export function createTitleTurnGate(ctx: Context, logger: LoggerLike): TitleTurn
         return true
       }
       if (session === undefined) return true
+      let primaryProvider: string | undefined
+      if (typeof session.requestHeader === 'function') {
+        try {
+          primaryProvider = providerOf(session.requestHeader())
+        } catch {
+          primaryProvider = undefined
+        }
+      }
       const state = stateFor(sessionId)
-      // The plugin may load mid-turn; one bounded scan recovers the last boundary.
-      if (!state.initialized && session.snapshotEvents !== undefined) {
-        let running = false
+      // The plugin may load mid-turn; one bounded scan recovers the boundary and route.
+      if ((!state.initialized || (primaryProvider === undefined && state.primaryProvider === undefined))
+        && session.snapshotEvents !== undefined) {
+        let running = state.running
+        let provider = state.primaryProvider
         try {
           for (const event of session.snapshotEvents()) {
             if (event.type === 'turn/start') running = true
             else if (event.type === 'turn/end') running = false
+            else if (event.type === 'request/header') {
+              const fromEvent = providerOf(event.data?.header)
+              if (fromEvent !== undefined) provider = fromEvent
+            }
           }
         } catch {
-          // A session that cannot be scanned proceeds under the old cadence.
+          // A session that cannot be scanned proceeds under the host cadence.
           return true
         }
         state.running = running
         state.initialized = true
+        if (provider !== undefined) state.primaryProvider = provider
       }
+      if (primaryProvider === undefined) primaryProvider = state.primaryProvider
+      if (primaryProvider === undefined || !ownedProviders.has(primaryProvider)) return true
       if (!state.running) return true
       return new Promise<boolean>((resolve) => {
         let settled = false
